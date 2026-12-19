@@ -44,7 +44,7 @@ function doPost(e) {
 // ============================================================================
 function apiOdesilatel_(p) {
   const od = najdiOdesilatele_(p.k);
-  if (!od) throw new Error('Neplatný nebo vypnutý odkaz. Obraťte se na účetní organizaci.');
+  if (!od) throw new Error('Neplatný nebo vypnutý odkaz. S dotazy se obraťte e-mailem na adresu info@luxkoupelny.com.');
   const cfg = cfg_();
 
   switch (p.akce) {

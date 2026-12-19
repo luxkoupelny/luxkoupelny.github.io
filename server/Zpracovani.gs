@@ -830,7 +830,7 @@ function odeslatOznameni_() {
       '<p>Dobrý den,</p><p>účetní organizace <b>schválila k proplacení</b> tyto doklady:</p>' +
       tabulka(s.nove, false) + '<p><b>Celkem schváleno k proplacení: ' + kc(soucet) + '</b></p>' +
       (hist.length ? '<h3 style="margin-top:28px">Dříve schválené doklady (posledních 6 měsíců)</h3>' + tabulka(hist, true) : '') +
-      '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX. Na tento e-mail neodpovídejte, s dotazy se obraťte na účetní organizaci.</p></div>';
+      '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX. Na tento e-mail neodpovídejte, s dotazy se obraťte e-mailem na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
     MailApp.sendEmail({ to: email, subject: 'Schváleno k proplacení (' + s.nove.length + ', ' + kc(soucet) + ')',
       htmlBody: html, name: 'LUX Koupelny' });
     s.nove.forEach(i => dk.getRange(i + 2, DK.OZNAMENO).setValue(ted));
@@ -1077,7 +1077,7 @@ function vratitDoklad_(p) {
     '<p>účetní organizace vám <b>vrací doklad ' + esc(r[DK.DOKLAD - 1]) + '</b>' + (kdy ? ' (odeslaný ' + kdy + ')' : '') + ' ke kontrole.</p>' +
     '<p style="background:#fde9c8;padding:10px;border-radius:6px"><b>Důvod:</b> ' + esc(duvod) + '</p>' +
     (r[DK.DODAVATEL - 1] || typeof r[DK.CASTKA - 1] === 'number' ? '<p>' + esc(r[DK.DODAVATEL - 1]) + (typeof r[DK.CASTKA - 1] === 'number' ? ' · ' + r[DK.CASTKA - 1] + ' Kč' : '') + '</p>' : '') +
-    '<p>' + (prilohy.length ? 'Doklad je v příloze. ' : '') + 'Prosím pošlete ho znovu (čitelně) přes aplikaci Doklady LUX, nebo se obraťte na účetní organizaci.</p>' +
+    '<p>' + (prilohy.length ? 'Doklad je v příloze. ' : '') + 'Prosím pošlete ho znovu (čitelně) přes aplikaci Doklady LUX, nebo napište na <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p>' +
     '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX.</p></div>';
   MailApp.sendEmail({ to: email, subject: 'Vrácený doklad ' + r[DK.DOKLAD - 1] + ' – ' + duvod.slice(0, 60), htmlBody: html,
     name: 'LUX Koupelny', attachments: prilohy });
