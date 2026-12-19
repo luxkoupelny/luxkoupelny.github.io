@@ -1,5 +1,5 @@
-// VERZE 2026-12-19 14:13 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-19 14:13';
+// VERZE 2026-12-19 15:31 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-19 15:31';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -505,7 +505,8 @@ function apiUcetni_(p) {
       return data;
     }
   }
-  try { nactiZDisku_(false, 5); } catch (e) { /* ručně vložené soubory se zkusí příště (každých 15 min) */ }
+  // Ručně vložené soubory z Disku jen při načtení přehledu, ne po každé úpravě (zdržovalo ukládání)
+  if (p.akce === 'ucetni_prehled') try { nactiZDisku_(false, 5); } catch (e) { /* ručně vložené soubory se zkusí příště (každých 15 min) */ }
   return prehledUcetni_();
 }
 
