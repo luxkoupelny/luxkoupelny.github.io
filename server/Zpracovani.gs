@@ -1,5 +1,5 @@
-// VERZE 2026-12-19 15:57 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-19 15:57';
+// VERZE 2026-12-19 17:45 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-19 17:45';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -27,12 +27,16 @@ const DK = {
   POPIS: 11, CASTKA: 12, MENA: 13, UHRADA: 14, CITELNOST: 15, UPOZORNENI: 16, KONTROLA: 17, KONTROLA_DNE: 18,
   OZNAMENO: 19, SOUBOR: 20, ORIGINAL: 21, POZN_ODES: 22, POZN_UCETNI: 23, STAV: 24, POKUSY: 25, ZAVAZNOST: 26, ZAUCTOVANO: 27, OTISK: 28, NENI_DUP: 29,
   ODBERATEL: 30, ODB_ICO: 31, POSILA: 32,
+  // Plátce DPH: rozpis DPH podle sazeb, účet dodavatele (QR platba), úhrada (z výpisů)
+  DUZP: 33, DIC: 34, ZAKLAD21: 35, DPH21: 36, ZAKLAD12: 37, DPH12: 38, ZAKLAD0: 39, UCET: 40, ZAPLACENO: 41, PLATBA: 42,
 };
 const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO',
   'Číslo dokladu', 'Var. symbol', 'Popis', 'Částka vč. DPH', 'Měna', 'Úhrada', 'Čitelnost', 'Upozornění', 'Kontrola',
   'Zkontrolováno dne', 'Oznámeno odesílateli', 'Soubor (upravený)', 'Originál', 'Poznámka odesílatele',
   'Poznámka účetní', 'Stav zpracování', 'Pokusy', 'Závažnost', 'Zaúčtováno', 'Otisk souboru', 'Není duplicita',
-  'Odběratel na dokladu', 'IČO odběratele', 'Odeslal(a)'];
+  'Odběratel na dokladu', 'IČO odběratele', 'Odeslal(a)',
+  'DUZP', 'DIČ dodavatele', 'Základ 21 %', 'DPH 21 %', 'Základ 12 %', 'DPH 12 %', 'Bez DPH (0 %, osvobozeno)', 'Účet dodavatele',
+  'Zaplaceno', 'Úhrada podle výpisu'];
 const DRUHY = { hotovost: 'Hotovost', karta: 'Platba kartou', faktura: 'Faktura', predpis: 'Předpis', jine: 'Jiné' };
 /** Zaplaceno na místě (hotově nebo kartou): neschvaluje se, jen zaúčtuje. */
 const naMiste_ = druh => druh === 'hotovost' || druh === 'karta';
@@ -253,6 +257,17 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   nastav(DK.SOUBOR, upraveny);
   nastav(DK.ODBERATEL, String(v.odberatel || '').slice(0, 150));
   nastav(DK.ODB_ICO, icoZTextu_(v.odberatel_ico));
+  nastav(DK.DUZP, datumZTextu_(v.duzp) || '');
+  nastav(DK.DIC, String(v.dodavatel_dic || '').replace(/\s/g, '').toUpperCase().slice(0, 14));
+  const roz = rozpisDph_(v.dph);
+  [[DK.ZAKLAD21, roz.z21], [DK.DPH21, roz.d21], [DK.ZAKLAD12, roz.z12], [DK.DPH12, roz.d12], [DK.ZAKLAD0, roz.z0]].forEach(([sl, h]) => nastav(sl, h));
+  nastav(DK.UCET, ucetDodavatele_(v.ucet, v.iban));
+  // Rozpis DPH musí sedět na celkovou částku (tolerance 1 Kč na zaokrouhlení); jiná sazba než 21/12/0 = ověřit
+  if (roz.jina) roz.texty.forEach(t => radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1], t].filter(Boolean).join('; '));
+  if (roz.soucet !== null && typeof v.castka === 'number' && Math.abs(roz.soucet - v.castka) > 1) {
+    radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1], 'Rozpis DPH (' + roz.soucet + ') nesouhlasí s částkou ' + v.castka].filter(Boolean).join('; ');
+  }
+  if ((roz.jina || (roz.soucet !== null && typeof v.castka === 'number' && Math.abs(roz.soucet - v.castka) > 1)) && !(Number(radekData[DK.ZAVAZNOST - 1]) > 0)) nastav(DK.ZAVAZNOST, 1);
   nastav(DK.STAV, 'Hotovo');
   if (kontroly.duplicita) {
     nastav(DK.STAV, 'Duplicita');
@@ -266,6 +281,7 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   // IČO a VS jako text (nuly na začátku)
   dk.getRange(radek, DK.VS).setNumberFormat('@');
   dk.getRange(radek, DK.ODB_ICO).setNumberFormat('@');
+  dk.getRange(radek, DK.UCET).setNumberFormat('@');
   dk.getRange(radek, 1, 1, DK_HLAVICKA.length).setValues([radekData]);
 
   // Položky
@@ -278,13 +294,45 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   }
 }
 
+/** Rozpis DPH z AI → základy a daň podle sazeb 21 / 12 / 0 (prázdné, když doklad rozpis neuvádí). */
+function rozpisDph_(dph) {
+  const o = { z21: '', d21: '', z12: '', d12: '', z0: '', soucet: null, jina: false, texty: [] };
+  const r2 = x => Math.round(x * 100) / 100;
+  const radky = (dph || []).filter(x => x && typeof x.sazba === 'number' && (typeof x.zaklad === 'number' || typeof x.dan === 'number'));
+  if (!radky.length) return o;
+  let soucet = 0;
+  radky.forEach(x => {
+    const z = typeof x.zaklad === 'number' ? x.zaklad : 0, d = typeof x.dan === 'number' ? x.dan : 0;
+    soucet += z + d;
+    const pricti = (kz, kd) => { o[kz] = r2((Number(o[kz]) || 0) + z); if (kd) o[kd] = r2((Number(o[kd]) || 0) + d); };
+    if (x.sazba === 21) pricti('z21', 'd21');
+    else if (x.sazba === 12) pricti('z12', 'd12');
+    else if (x.sazba === 0) pricti('z0', '');
+    else { o.jina = true; o.texty.push('Sazba DPH ' + x.sazba + ' % – ověřit'); }
+  });
+  o.soucet = r2(soucet);
+  return o;
+}
+
+/** Účet dodavatele: český tvar [předčíslí-]číslo/kód banky, jinak IBAN (pro QR platbu). */
+function ucetDodavatele_(ucet, iban) {
+  const u = String(ucet || '').replace(/\s/g, '');
+  const m = /^(?:(\d{1,6})-)?(\d{2,10})\/(\d{4})$/.exec(u);
+  if (m) return (m[1] && Number(m[1]) ? m[1] + '-' : '') + m[2] + '/' + m[3];
+  const i = String(iban || ucet || '').replace(/\s/g, '').toUpperCase();
+  return /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(i) ? i : '';
+}
+
 // ============================================================================
 // GEMINI
 // ============================================================================
 const AI_POKYN = [
   'Jsi asistent účetní organizace, která vede účetnictví české firmy (plátce DPH). Soubor obsahuje jeden účetní doklad (může mít víc stránek).',
   'Vytěž z něj údaje. Nic si nevymýšlej: co na dokladu není nebo nejde přečíst, vrať jako prázdný text nebo null.',
-  'Všechny částky jsou včetně DPH (DPH se nerozlišuje). Čísla piš jako čísla s desetinnou tečkou.',
+  'castka je vždy celková částka vč. DPH. Čísla piš jako čísla s desetinnou tečkou.',
+  'dph = rozpis DPH přesně podle dokladu: pro každou sazbu jeden řádek {sazba (21, 12 nebo 0), zaklad = základ daně, dan = výše DPH}.',
+  'Plnění osvobozené nebo bez DPH = sazba 0, dan 0. Když doklad rozpis DPH neuvádí (neplátce, paragon bez rozpisu), vrať prázdné pole. Nic nedopočítávej.',
+  'ucet = číslo bankovního účtu dodavatele pro úhradu v českém tvaru (např. 19-2000145399/0800 nebo 2000145399/0800), iban = IBAN, jen když jsou uvedené.',
   'druh: "hotovost" = paragon, účtenka nebo pokladní doklad zaplacený na místě HOTOVĚ;',
   '"karta" = paragon, účtenka nebo doklad zaplacený PLATEBNÍ KARTOU (na dokladu je např. „platba kartou“, „karta“, VISA, Mastercard, Maestro, maskované číslo karty ****1234, výpis z terminálu, Apple/Google Pay, online platba kartou);',
   'když z paragonu nejde poznat, jak se platilo, zvol "hotovost";',
@@ -324,6 +372,9 @@ const AI_SCHEMA = {
     duzp: { type: 'STRING' }, dph_uvedeno: { type: 'BOOLEAN' }, smlouva: { type: 'BOOLEAN' },
     podpis: { type: 'STRING', enum: ['ano', 'ne', 'neuvedeno'] },
     cislo: { type: 'STRING' }, vs: { type: 'STRING' }, popis: { type: 'STRING' },
+    dph: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+      sazba: { type: 'NUMBER' }, zaklad: { type: 'NUMBER', nullable: true }, dan: { type: 'NUMBER', nullable: true } }, required: ['sazba'] } },
+    ucet: { type: 'STRING' }, iban: { type: 'STRING' },
     castka: { type: 'NUMBER', nullable: true }, mena: { type: 'STRING' },
     uhrada: { type: 'STRING', enum: ['hotove', 'kartou', 'prevodem', 'neuvedeno'] },
     polozky: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
@@ -338,7 +389,7 @@ const AI_SCHEMA = {
   },
   required: ['druh', 'datum', 'dodavatel', 'castka', 'citelnost', 'jistota', 'stranky'],
   propertyOrdering: ['druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
-    'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'podpis',
+    'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'dph', 'ucet', 'iban', 'podpis',
     'polozky', 'citelnost', 'jistota', 'problem', 'pocet_dokladu', 'stranky'],
 };
 
@@ -809,9 +860,17 @@ function opravDoklad_(p) {
     r[DK.CASTKA - 1] = String(p.castka).trim() === '' ? '' : (isFinite(c) ? Math.round(c * 100) / 100 : r[DK.CASTKA - 1]);
   }
   if (p.dodavatel !== undefined) r[DK.DODAVATEL - 1] = String(p.dodavatel).slice(0, 120);
+  if (p.splatnost !== undefined) r[DK.SPLATNOST - 1] = datumZTextu_(p.splatnost) || '';
+  if (p.vs !== undefined) r[DK.VS - 1] = String(p.vs).replace(/\D/g, '').slice(0, 10);
+  if (p.ucet !== undefined) {
+    const u = ucetDodavatele_(p.ucet, p.ucet);
+    if (String(p.ucet).trim() && !u) throw new Error('Účet zadejte jako 123456789/0800 nebo IBAN.');
+    r[DK.UCET - 1] = u;
+  }
   if (p.poznamka !== undefined) r[DK.POZN_UCETNI - 1] = String(p.poznamka).slice(0, 500);
   prepocitejUpozorneni_(r, p);
   if (p.vyreseno) { r[DK.ZAVAZNOST - 1] = 0; r[DK.UPOZORNENI - 1] = r[DK.UPOZORNENI - 1] ? 'Vyřešeno: ' + String(r[DK.UPOZORNENI - 1]).replace(/^Vyřešeno: /, '') : ''; }
+  dk.getRange(radek, DK.VS).setNumberFormat('@'); dk.getRange(radek, DK.UCET).setNumberFormat('@');
   dk.getRange(radek, 1, 1, DK_HLAVICKA.length).setValues([r]);
   mesiceZastarale_();
 }
@@ -936,6 +995,9 @@ function dokladyProPrehled_(ss) {
       soubor: String(r[DK.SOUBOR - 1]), original: String(r[DK.ORIGINAL - 1]), poznUcetni: String(r[DK.POZN_UCETNI - 1]),
       zpracovani: String(r[DK.STAV - 1]),
       odberatel: String(r[DK.ODBERATEL - 1] || ''), odbIco: String(r[DK.ODB_ICO - 1] || ''),
+      duzp: fd(r[DK.DUZP - 1]), dic: String(r[DK.DIC - 1] || ''), ucet: String(r[DK.UCET - 1] || ''),
+      dph: [DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12, DK.ZAKLAD0].map(c => typeof r[c - 1] === 'number' ? r[c - 1] : null),
+      zaplaceno: fd(r[DK.ZAPLACENO - 1]), platba: String(r[DK.PLATBA - 1] || ''),
     };
   });
   return m;
@@ -1034,7 +1096,7 @@ function pripravListDoklady_(ss) {
   const n = sh.getMaxRows() - 1;
   sh.getRange(2, DK.PRIJATO, n, 1).setNumberFormat('d.M.yyyy H:mm');
   if (sh.getMaxColumns() < DK_HLAVICKA.length) sh.insertColumnsAfter(sh.getMaxColumns(), DK_HLAVICKA.length - sh.getMaxColumns());
-  [DK.DATUM, DK.SPLATNOST, DK.KONTROLA_DNE, DK.OZNAMENO, DK.ZAUCTOVANO].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('d.M.yyyy'));
+  [DK.DATUM, DK.SPLATNOST, DK.KONTROLA_DNE, DK.OZNAMENO, DK.ZAUCTOVANO, DK.DUZP, DK.ZAPLACENO].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('d.M.yyyy'));
   sh.getRange(2, DK.CASTKA, n, 1).setNumberFormat('#,##0.00');
   sh.getRange(2, DK.ICO, n, 1).setNumberFormat('@'); sh.getRange(2, DK.VS, n, 1).setNumberFormat('@');
   sh.setColumnWidth(DK.DODAVATEL, 180); sh.setColumnWidth(DK.POPIS, 220); sh.setColumnWidth(DK.UPOZORNENI, 260);
