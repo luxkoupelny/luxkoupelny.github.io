@@ -18,7 +18,7 @@
 
   <div id="bezOdkazu" hidden>
     <h1>Chybí osobní odkaz</h1>
-    <p>Otevřete odkaz, který vám poslala účetní.</p>
+    <p>Otevřete odkaz, který vám poslala účetní organizace.</p>
   </div>
 
   <div id="aplikace" hidden>
@@ -32,13 +32,13 @@
       <div id="kdoNovyBox">
         <label for="kdoJmeno">Napište své jméno a příjmení:</label>
         <input type="text" id="kdoJmeno" autocomplete="name" autocapitalize="words" placeholder="Jméno Příjmení" style="margin-top:6px">
-        <input type="text" id="kdoEmail" inputmode="email" autocomplete="email" placeholder="E-mail pro oznámení od účetní (nepovinné)" style="margin-top:6px">
+        <input type="text" id="kdoEmail" inputmode="email" autocomplete="email" placeholder="E-mail pro oznámení od účetní organizace (nepovinné)" style="margin-top:6px">
         <button class="tlacitko hlavni" id="kdoUlozit">Pokračovat</button>
       </div>
     </div>
     <p id="kdoInfo" class="kdo" hidden>👤 Posílá: <b id="kdoText"></b> · <a href="#" id="kdoZmenit">změnit</a></p>
 
-    <div id="cekaWifi" class="varovani" hidden>📶 Doklady čekají na Wi-Fi (máte zapnuté „Odesílat jen přes Wi-Fi“). Až budete na Wi-Fi, otevřete aplikaci a odešlou se samy.
+    <div id="cekaWifi" class="varovani" hidden>📶 Doklady čekají na Wi-Fi (máte zapnuté „Odesílat jen přes Wi-Fi“). Až budete na Wi-Fi, otevřete aplikaci a odešlou se samy. Připomínka zůstane v liště oznámení telefonu.
       <button type="button" class="tlacitko vedlejsi male" id="odeslatData" style="margin-top:8px">Odeslat teď přes mobilní data</button></div>
     <div id="nezavirat" class="varovani" hidden>⚠️ Nezavírejte aplikaci, dokud se vše neodešle. Mezitím můžete fotit další doklady.</div>
     <div id="fronta" class="fronta" hidden></div>
@@ -164,7 +164,12 @@ if (!p.s || !p.k) {
   if (umiWifi) {
     const box = document.getElementById('wifiBox'), ch = document.getElementById('jenWifi');
     box.hidden = false; ch.checked = jenWifi();
-    ch.onchange = () => { try { localStorage.setItem(KLIC_WIFI, ch.checked ? '1' : ''); } catch (e) { /* nevadí */ } pumpa(); };
+    ch.onchange = () => {
+      try { localStorage.setItem(KLIC_WIFI, ch.checked ? '1' : ''); } catch (e) { /* nevadí */ }
+      // svolení k oznámení: připomínka v liště, když doklady čekají na Wi-Fi
+      if (ch.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+      pumpa();
+    };
     sit.addEventListener('change', () => { if (sit.type !== 'cellular') jednouData = false; pumpa(); });
     document.getElementById('odeslatData').onclick = () => { jednouData = true; pumpa(); };
   }
@@ -262,6 +267,21 @@ function odeberStranku(i) {
 }
 
 // ---------------------------------------------------------------- nahrávání (fronta)
+// Připomínka v liště oznámení (Android): doklady čekají na Wi-Fi a aplikace je v pozadí nebo zavřená.
+// Zůstane v liště, dokud se doklady neodešlou; klepnutím se aplikace otevře a na Wi-Fi odešle.
+function upozorneniWifi() {
+  if (!('serviceWorker' in navigator) || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const n = cekaNaWifi() ? doklady.filter(d => d.stav !== 'ok' && d.stranky.some(s => s.stav === 'ceka')).length : 0;
+  navigator.serviceWorker.ready.then(reg => {
+    if (n && document.hidden) {
+      reg.showNotification('Doklady LUX: ' + n + ' ' + (n === 1 ? 'doklad čeká' : n < 5 ? 'doklady čekají' : 'dokladů čeká') + ' na Wi-Fi', {
+        body: 'Až budete na Wi-Fi, klepněte sem a doklady se odešlou.', tag: 'lux-wifi', icon: 'ikona-192.png',
+        requireInteraction: true, silent: true, data: { url: location.href } });
+    } else reg.getNotifications({ tag: 'lux-wifi' }).then(l => l.forEach(x => x.close()));
+  }).catch(() => {});
+}
+document.addEventListener('visibilitychange', upozorneniWifi);
+
 function vsechnyStranky() {
   const v = [];
   doklady.forEach(d => d.stav === 'odeslat' && d.stranky.forEach(s => v.push(s)));
@@ -437,14 +457,15 @@ function vykresliHned() {
   const wifi = cekaNaWifi() && vsechnyStranky().some(s => s.stav === 'ceka');
   document.getElementById('cekaWifi').hidden = !wifi;
   document.getElementById('nezavirat').hidden = wifi || !cekajici();
+  upozorneniWifi();
   f.hidden = doklady.length === 0;
   f.classList.toggle('hotovo', doklady.length > 0 && zbyva === 0 && overeno !== null && overeno !== -2);
   if (!doklady.length) return;
   const h = document.createElement('p'); h.className = 'fronta-nadpis';
   h.textContent = chyby ? '⚠️ Nepodařilo se odeslat: ' + chyby + '. Doklady zůstaly v telefonu, zkuste znovu.'
     : zbyva ? 'Odesílá se… zbývá ' + zbyva
-    : overeno === null ? 'Ověřuji u účetní, že je vše uloženo…'
-    : overeno === -2 ? '⚠️ Některý doklad u účetní chybí – zkuste ho poslat znovu.'
+    : overeno === null ? 'Ověřuji u účetní organizace, že je vše uloženo…'
+    : overeno === -2 ? '⚠️ Některý doklad u účetní organizace chybí – zkuste ho poslat znovu.'
     : (koncept && koncept.stranky.length) ? '✅ Odeslané doklady jsou uložené (' + doklady.length + '). Rozpracovaný doklad dokončete níže.'
     : overeno === -1 ? '✅ Vše odesláno (uložení potvrzeno u každého dokladu). Aplikaci můžete zavřít.'
     : '✅ Vše odesláno a ověřeno (' + overeno + '). Aplikaci můžete zavřít.';

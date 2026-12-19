@@ -581,7 +581,7 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
   const li = t => '<li style="margin:4px 0">' + t + '</li>';
   const html = '<div style="font-family:Arial,sans-serif;color:#13253d;font-size:15px;line-height:1.5;max-width:600px">' +
     '<p>Dobrý den,</p>' +
-    '<p>Externí účetní Vás přidala jako odesílatele dokladů za <b>' + e(org) + '</b>. Účtenky, faktury a smlouvy jí budete posílat z telefonu: vyfotíte a odešlete.</p>' +
+    '<p>Účetní organizace Vás přidala jako odesílatele dokladů za <b>' + e(org) + '</b>. Účtenky, faktury a smlouvy jí budete posílat z telefonu: vyfotíte a odešlete.</p>' +
     '<p style="margin:22px 0"><a href="' + e(odkaz) + '" style="background:#ba9344;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:bold;display:inline-block">📲 Otevřít a nainstalovat aplikaci Doklady LUX</a></p>' +
     '<h3 style="margin:20px 0 6px">Poprvé (jen jednou)</h3><ol style="padding-left:20px;margin:0">' +
       li('Otevřete tento e-mail <b>v telefonu</b> a klepněte na tlačítko výše.') +
@@ -591,7 +591,7 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
     '<h3 style="margin:20px 0 6px">Aby šel doklad přečíst</h3><ul style="padding-left:20px;margin:0">' +
       li('Celý doklad v záběru, všechny 4 rohy, rovně shora, dobré světlo bez stínu a odlesku.') +
       li('Fakturu v PDF můžete poslat přímo jako PDF, ne jako fotku obrazovky.') +
-      li('Originál si nechte, dokud účetní nepotvrdí, že je vše v pořádku.') + '</ul>' +
+      li('Originál si nechte, dokud účetní organizace nepotvrdí, že je vše v pořádku.') + '</ul>' +
     '<h3 style="margin:20px 0 6px">Jak poslat doklad</h3><ol style="padding-left:20px;margin:0">' +
       li('Klepněte na <b>📷 Vyfotit nový doklad</b>, nebo <b>🖼️ Vybrat z galerie nebo PDF</b>.') +
       li('Další list téže faktury, doklad z terminálu při placení kartou nebo další část dlouhé účtenky → <b>📷 Další stránka TOHOTO dokladu</b>.') +
@@ -599,13 +599,13 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
       li('Aplikaci nezavírejte, dokud svítí „Nezavírejte aplikaci“. Hotovo je, když se objeví zelené <b>✅ Vše odesláno</b>.') +
       li('Bez signálu nevadí: doklady zůstanou v telefonu a odešlou se samy, až aplikaci znovu otevřete.') + '</ol>' +
     '<h3 style="margin:20px 0 6px">Mobilní data</h3><p style="margin:0">Jedna fotka dokladu má zhruba 2–5 MB. Máte-li malý datový limit, posílejte doklady na Wi-Fi. ' +
-      'Na telefonu s Androidem můžete dole v aplikaci zapnout <b>📶 Odesílat jen přes Wi-Fi</b>: doklady pak počkají a odešlou se, až budete na Wi-Fi a aplikaci otevřete.</p>' +
-    '<p style="margin-top:22px">Odkaz je určený výhradně pro Vaši osobu, dál ho prosím neposílejte. Kolega nebo kolegyně dostane vlastní od účetní.</p>' +
-    '<p style="color:#666;font-size:12px;margin-top:26px">Zpráva je odeslána automaticky z aplikace Doklady LUX. S dotazy se obraťte na účetní.</p></div>';
-  const text = 'Dobrý den,\n\nExterní účetní Vás přidala jako odesílatele dokladů za ' + org + '.\n\nOtevřete v telefonu tento odkaz: ' + odkaz +
+      'Na telefonu s Androidem můžete dole v aplikaci zapnout <b>📶 Odesílat jen přes Wi-Fi</b>: doklady pak počkají a odešlou se, až budete na Wi-Fi a aplikaci otevřete. Telefon vám to připomene v liště oznámení (povolte aplikaci oznámení, až se zeptá).</p>' +
+    '<p style="margin-top:22px">Odkaz je určený výhradně pro Vaši osobu, dál ho prosím neposílejte. Kolega nebo kolegyně dostane vlastní od účetní organizace.</p>' +
+    '<p style="color:#666;font-size:12px;margin-top:26px">Zpráva je odeslána automaticky z aplikace Doklady LUX. S dotazy se obraťte na účetní organizaci.</p></div>';
+  const text = 'Dobrý den,\n\nÚčetní organizace Vás přidala jako odesílatele dokladů za ' + org + '.\n\nOtevřete v telefonu tento odkaz: ' + odkaz +
     '\n\nNa stránce rozklikněte „Přidat na plochu telefonu“ a postupujte podle návodu. Vaše jméno ' + jmeno + ' je už vyplněné.' +
-    '\nDoklad: Vyfotit nový doklad → Odeslat a ukončit. Každý doklad zvlášť. Fotka má 2–5 MB, s malým datovým limitem posílejte na Wi-Fi.\n\nS dotazy se obraťte na účetní.';
-  MailApp.sendEmail({ to: email, subject: 'Posílání dokladů externí účetní – ' + org, body: text, htmlBody: html, name: 'LUX Koupelny' });
+    '\nDoklad: Vyfotit nový doklad → Odeslat a ukončit. Každý doklad zvlášť. Fotka má 2–5 MB, s malým datovým limitem posílejte na Wi-Fi.\n\nS dotazy se obraťte na účetní organizaci.';
+  MailApp.sendEmail({ to: email, subject: 'Posílání dokladů účetní organizaci – ' + org, body: text, htmlBody: html, name: 'LUX Koupelny' });
   try { pripravListOznameni_(sh.getParent()).appendRow([new Date(), org, email, 'Odkaz pro odesílání: ' + jmeno, '', '']); } catch (x) { /* záznam není nutný */ }
 }
 
