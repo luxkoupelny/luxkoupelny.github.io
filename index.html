@@ -69,6 +69,7 @@
     <details class="plocha" id="plocha"></details>
 
     <label class="prepinac" id="wifiBox" hidden><input type="checkbox" id="jenWifi"> 📶 Odesílat jen přes Wi-Fi (šetří mobilní data)</label>
+    <div id="oznameniInfo" class="varovani" hidden></div>
 
     <p class="rada">Dlouhou účtenku nebo fakturu fotografujte po částech a odešlete až po poslední stránce.
       Celý doklad v záběru, rovně shora, dobré světlo, bez stínu a odlesku.</p>
@@ -167,9 +168,10 @@ if (!p.s || !p.k) {
     ch.onchange = () => {
       try { localStorage.setItem(KLIC_WIFI, ch.checked ? '1' : ''); } catch (e) { /* nevadí */ }
       // svolení k oznámení: připomínka v liště, když doklady čekají na Wi-Fi
-      if (ch.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
-      pumpa();
+      if (ch.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}).then(infoOznameni);
+      infoOznameni(); pumpa();
     };
+    infoOznameni();
     sit.addEventListener('change', () => { if (sit.type !== 'cellular') jednouData = false; pumpa(); });
     document.getElementById('odeslatData').onclick = () => { jednouData = true; pumpa(); };
   }
@@ -281,6 +283,21 @@ function upozorneniWifi() {
   }).catch(() => {});
 }
 document.addEventListener('visibilitychange', upozorneniWifi);
+
+// Se zapnutým „jen přes Wi-Fi“: upozornit, že připomínka funguje jen s povolenými oznámeními
+function infoOznameni() {
+  const box = document.getElementById('oznameniInfo');
+  const stav = 'Notification' in window ? Notification.permission : 'nelze';
+  if (!umiWifi || !jenWifi() || stav === 'granted' || stav === 'nelze') { box.hidden = true; return; }
+  box.hidden = false;
+  if (stav === 'denied') {
+    box.innerHTML = '🔔 Aby vám telefon připomněl odeslat doklady, až budete na Wi-Fi, povolte oznámení: Nastavení telefonu → Aplikace → Chrome → Oznámení → zapnout. Bez toho se doklady odešlou, jen když aplikaci sami otevřete na Wi-Fi.';
+  } else {
+    box.innerHTML = '🔔 Aby vám telefon připomněl odeslat doklady, až budete na Wi-Fi, povolte aplikaci oznámení. ' +
+      '<button type="button" class="tlacitko vedlejsi male" id="povolitOznameni" style="margin-top:8px">Povolit oznámení</button>';
+    document.getElementById('povolitOznameni').onclick = () => Notification.requestPermission().catch(() => {}).then(infoOznameni);
+  }
+}
 
 function vsechnyStranky() {
   const v = [];
