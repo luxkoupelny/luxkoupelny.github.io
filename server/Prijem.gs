@@ -44,7 +44,7 @@ function doPost(e) {
 // ============================================================================
 function apiOdesilatel_(p) {
   const od = najdiOdesilatele_(p.k);
-  if (!od) throw new Error('Neplatný nebo vypnutý odkaz. Obraťte se na účetní.');
+  if (!od) throw new Error('Neplatný nebo vypnutý odkaz. Obraťte se na účetní organizaci.');
   const cfg = cfg_();
 
   switch (p.akce) {

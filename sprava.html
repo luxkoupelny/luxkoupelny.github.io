@@ -97,9 +97,9 @@
       <button class="tlacitko vedlejsi" id="aiUlozit">Uložit klíč a zapnout</button>
       <button class="tlacitko vedlejsi male" id="aiZnovu" hidden>Zkusit znovu doklady s chybou</button>
       <p class="rada">Klíč zdarma: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> → přihlásit se Google účtem → <b>Create API key</b> → zkopírovat. Bezplatná úroveň má denní limit; co se nestihne, zpracuje se automaticky další den.</p>
-      <h2>Odkaz pro účetní</h2>
-      <p class="rada">Aplikace pro účetní (notebook i telefon): přehled dokladů, kontrola hotovosti, oprava údajů, měsíční součty.</p>
-      <button class="tlacitko zlate" id="ucetniPoslat">📤 Poslat odkaz účetní</button>
+      <h2>Odkaz pro účetní organizaci</h2>
+      <p class="rada">Aplikace pro účetní organizaci (notebook i telefon): přehled dokladů, kontrola hotovosti, oprava údajů, měsíční součty.</p>
+      <button class="tlacitko zlate" id="ucetniPoslat">📤 Poslat odkaz účetní organizaci</button>
       <button class="tlacitko vedlejsi male" id="ucetniKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="ucetniNovy">Nový odkaz (starý přestane fungovat)</button>
       <h2>Max. velikost jednoho souboru (MB)</h2>
@@ -109,7 +109,7 @@
       </div>
       <h2>Vynulovat pro ostrý provoz</h2>
       <div class="nulovani">
-        <p class="rada" style="margin-top:0">Smaže <b>všechny doklady</b> (soubory na Disku jdou do koše, kde zůstanou 30 dní) a přehledy, odeslané e-maily i čísla dokladů (další bude D00001). Klíč Gemini, odkaz účetní a složka zůstanou.</p>
+        <p class="rada" style="margin-top:0">Smaže <b>všechny doklady</b> (soubory na Disku jdou do koše, kde zůstanou 30 dní) a přehledy, odeslané e-maily i čísla dokladů (další bude D00001). Klíč Gemini, odkaz účetní organizace a složka zůstanou.</p>
         <label class="zaskrt"><input type="checkbox" id="nulovatOrg"> Smazat i organizace a odesílatele (jejich odkazy přestanou fungovat)</label>
         <div style="display:flex;gap:8px;margin-top:8px">
           <input type="text" id="nulovatPotvrzeni" placeholder="Pro potvrzení napište VYNULOVAT" autocomplete="off">
@@ -304,7 +304,8 @@ function vykresli() {
       '<div style="margin:8px 0 4px"><b>Odesílatelé</b></div>' +
       (osoby.map((x, i) => '<div class="org-osoba"><span>👤 ' + esc(x.jmeno) +
         (x.email ? ' <small style="color:#666">· ' + esc(x.email) + '</small>' : '') + '</span>' +
-        (x.email && o.aktivni ? '<button data-poslat="' + i + '" title="Poslat e-mailem odkaz a návod" style="color:#13253d">✉️ poslat odkaz</button>' : '') +
+        (x.email && o.aktivni ? '<button data-poslat="' + i + '" title="Poslat e-mailem odkaz a návod" style="color:#13253d">✉️ ' + (x.odeslano ? 'poslat znovu' : 'poslat odkaz') + '</button>' : '') +
+        (x.odeslano ? '<small style="color:#1e7d32;white-space:nowrap" title="Odkaz s návodem naposledy odeslán ' + esc(x.odeslano) + '">✓ odesláno ' + esc(x.odeslano) + '</small>' : '') +
         '<button data-osoba="' + i + '" title="Odebrat">✕ odebrat</button></div>').join('') ||
         '<p class="rada" style="margin:2px 0">Zatím nikdo. Přidejte je tady, nebo se přidají sami na odkazu organizace.</p>') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px"><input type="text" data-a="osJmeno" placeholder="Jméno Příjmení" style="flex:2;min-width:140px">' +
@@ -337,7 +338,7 @@ function vykresli() {
     const pole = a => q(a).value.trim();
     q('sdilet').onclick = async () => {
       if (!o.odkaz) { zprava('chyba', 'Odkaz zatím není k dispozici.'); return; }
-      const text = 'Dobrý den, zde je odkaz pro posílání dokladů za ' + o.jmeno + ' účetní. Otevřete ho v telefonu a přidejte si ho na plochu: ' + o.odkaz;
+      const text = 'Dobrý den, zde je odkaz pro posílání dokladů za ' + o.jmeno + ' účetní organizaci. Otevřete ho v telefonu a přidejte si ho na plochu: ' + o.odkaz;
       await posli(text, 'Odesílání dokladů – ' + o.jmeno, osoby.map(x => x.email).filter(Boolean).join(','));
     };
     q('kopirovat').onclick = ev => kopiruj(o.odkaz, ev.target);
