@@ -156,7 +156,7 @@
       <h2>⬇ Export do POHODY</h2>
       <div class="exportMrizka">
         <div><label for="exObdobi">Období (datum dokladu)</label><select id="exObdobi" autocomplete="off"></select></div>
-        <div><label for="exPokladna">Zkratka pokladny v POHODĚ (pro hotovost)</label><input type="text" id="exPokladna" maxlength="19" placeholder="např. HP"></div>
+        <div><label for="exPokladna">Zkratka pokladny v POHODĚ (pro hotovost)</label><input type="text" id="exPokladna" maxlength="19" placeholder="HP"></div>
         <label class="prepinac"><input type="checkbox" id="exJenNove" checked> Jen doklady, které ještě nejsou zaúčtované</label>
         <label class="prepinac"><input type="checkbox" id="exOznacit" checked> Po stažení označit doklady jako zaúčtované</label>
       </div>
@@ -253,7 +253,7 @@ const RADY = {
   faktury: 'Faktury, předpisy a smlouvy. Nejdřív <b>Schválit k proplacení</b> (odesílatel dostane e-mailem sestavu, denně kolem 15:00 nebo hned tlačítkem dole), po zaúčtování <b>Zaúčtovat?</b>.',
   duplicity: 'Doklady vyřazené jako jisté duplicity (stejné číslo, dodavatel i částka). Nepočítají se do součtů. <b>Smazat trvale</b> je odstraní z evidence i z Disku.',
   vracene: 'Doklady vrácené odesílatelům k opravě (odešel jim e-mail s důvodem). Nepočítají se do součtů. Opravený doklad odesílatel pošle znovu jako nový. <b>↩ Obnovit</b> vrátí doklad do evidence, <b>Smazat trvale</b> ho odstraní z evidence i z Disku.',
-  platby: 'Platební kalendář: neuhrazené faktury a předpisy podle splatnosti. <b>QR platba</b> ukáže kód pro bankovní aplikaci. Zaplacené faktury zmizí samy po načtení výpisu z banky (připravuje se). Chybí-li účet nebo splatnost, doplňte je přes <b>✎ Opravit údaje</b>.',
+  platby: 'Platební kalendář: neuhrazené faktury a předpisy <b>schválené k proplacení</b> a vystavené na tuto účetní jednotku, podle splatnosti. Neschválené a doklady s jiným nebo chybějícím IČO odběratele sem nepatří. <b>QR platba</b> ukáže kód pro bankovní aplikaci. Zaplacené faktury zmizí samy po načtení výpisu z banky (připravuje se). Chybí-li účet nebo splatnost, doplňte je přes <b>✎ Opravit údaje</b>.',
   zauctovane: 'Zaúčtované doklady jsou jen ke čtení. Změna přes <b>✎ Upravit</b>, omyl vrátíte tlačítkem <b>↶ Vrátit mezi nezaúčtované</b>.',
 };
 const otevrene = new Set();
@@ -377,10 +377,21 @@ function vRezimu(d, r) {
   return naMiste(r) ? z.druh === r : !naMiste(z.druh);
 }
 
-/** Neuhrazená faktura / předpis k zaplacení převodem (i zaúčtovaná – zaúčtováno neznamená zaplaceno). */
+/** Odběratel na dokladu: 'ok' = IČO účetní jednotky, 'jine' = jiné IČO, 'chybi' = IČO odběratele na dokladu není, '' = jednotka nemá IČO. */
+function odberatelDokladu(d) {
+  const z = d.z, o = (data.organizace || []).find(x => x.jmeno === d.kdo);
+  const norm = t => { const c = String(t || '').replace(/\D/g, ''); return c && c.length < 8 ? c.padStart(8, '0') : c; };
+  if (/jiné IČO odběratele/.test(z.upozorneni || '') && !/^Vyřešeno: /.test(z.upozorneni || '')) return 'jine';
+  if (!o || !norm(o.ico)) return '';
+  if (!norm(z.odbIco)) return 'chybi';
+  return norm(z.odbIco) === norm(o.ico) ? 'ok' : 'jine';
+}
+
+/** K úhradě převodem: SCHVÁLENÁ faktura / předpis vystavený na tuto účetní jednotku, neuhrazený (i zaúčtovaný – zaúčtováno neznamená zaplaceno). */
 function k_uhrade(d) {
   const z = d.z;
   return !!(z && z.zpracovani === 'Hotovo' && !z.vraceno && (z.druh === 'faktura' || z.druh === 'predpis') && !z.zaplaceno &&
+    z.kontrola && ['ok', ''].indexOf(odberatelDokladu(d)) >= 0 &&
     !/^(Hotově|Kartou)$/.test(z.uhrada || '') && typeof z.castka === 'number' && z.castka > 0);
 }
 
@@ -860,7 +871,7 @@ function pripravExport() {
     for (let i = 0; i < 18; i++) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); mesice.push(x.getFullYear() + '-' + f(x.getMonth() + 1)); }
     s.innerHTML = '<option value="">Všechna období</option>' + mesice.map(m => '<option value="' + m + '">' + Number(m.slice(5)) + '/' + m.slice(0, 4) + '</option>').join('');
     s.value = mesice[1];   // výchozí: minulý měsíc
-    $('exPokladna').value = localStorage.getItem('lux-pokladna') || '';
+    $('exPokladna').value = localStorage.getItem('lux-pokladna') || 'HP';
   }
   souhrnExportu();
 }
@@ -877,6 +888,9 @@ function dokladyExportu() {
     if (jenNove && z.zauctovano) return;
     const proc = z.druh === 'jine' || !DRUH[z.druh] ? 'druh Jiné' : typeof z.castka !== 'number' ? 'chybí částka'
       : z.mena && z.mena !== 'CZK' ? 'cizí měna ' + z.mena : !z.datum ? 'chybí datum' : Number(z.zavaznost) >= 2 && !z.kontrola ? 'červený doklad (opravit)'
+      : odberatelDokladu(d) === 'jine' ? 'jiné IČO odběratele'
+      : !naMiste(z.druh) && !z.kontrola ? 'neschváleno'
+      : !naMiste(z.druh) && odberatelDokladu(d) === 'chybi' ? 'chybí IČO odběratele'
       : z.druh === 'hotovost' && !$('exPokladna').value.trim() ? 'vyplňte zkratku pokladny' : '';
     (proc ? ne : ano).push(proc ? { d, proc } : d);
   });
