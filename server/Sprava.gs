@@ -601,10 +601,10 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
     '<h3 style="margin:20px 0 6px">Mobilní data</h3><p style="margin:0">Jedna fotka dokladu má zhruba 2–5 MB. Máte-li malý datový limit, posílejte doklady na Wi-Fi. ' +
       'Na telefonu s Androidem můžete dole v aplikaci zapnout <b>📶 Odesílat jen přes Wi-Fi</b>: doklady pak počkají a odešlou se, až budete na Wi-Fi a aplikaci otevřete. Telefon vám to připomene v liště oznámení (povolte aplikaci oznámení, až se zeptá).</p>' +
     '<p style="margin-top:22px">Odkaz je určený výhradně pro Vaši osobu, dál ho prosím neposílejte. Kolega nebo kolegyně dostane vlastní od účetní organizace.</p>' +
-    '<p style="color:#666;font-size:12px;margin-top:26px">Zpráva je odeslána automaticky z aplikace Doklady LUX. S dotazy se obraťte na účetní organizaci.</p></div>';
+    '<p style="color:#666;font-size:12px;margin-top:26px">Zpráva je odeslána automaticky z aplikace Doklady LUX. S dotazy se obraťte e-mailem na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
   const text = 'Dobrý den,\n\nÚčetní organizace Vás přidala jako odesílatele dokladů za ' + org + '.\n\nOtevřete v telefonu tento odkaz: ' + odkaz +
     '\n\nNa stránce rozklikněte „Přidat na plochu telefonu“ a postupujte podle návodu. Vaše jméno ' + jmeno + ' je už vyplněné.' +
-    '\nDoklad: Vyfotit nový doklad → Odeslat a ukončit. Každý doklad zvlášť. Fotka má 2–5 MB, s malým datovým limitem posílejte na Wi-Fi.\n\nS dotazy se obraťte na účetní organizaci.';
+    '\nDoklad: Vyfotit nový doklad → Odeslat a ukončit. Každý doklad zvlášť. Fotka má 2–5 MB, s malým datovým limitem posílejte na Wi-Fi.\n\nS dotazy se obraťte e-mailem na adresu info@luxkoupelny.com.';
   MailApp.sendEmail({ to: email, subject: 'Posílání dokladů účetní organizaci – ' + org, body: text, htmlBody: html, name: 'LUX Koupelny' });
   try { pripravListOznameni_(sh.getParent()).appendRow([new Date(), org, email, 'Odkaz pro odesílání: ' + jmeno, '', '']); } catch (x) { /* záznam není nutný */ }
 }
