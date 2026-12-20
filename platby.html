@@ -14,8 +14,7 @@
   <style>
     .karta { max-width: 640px; padding-left: 12px; padding-right: 12px; }
     h1 { margin: 6px 4px 2px; font-size: 1.25rem; }
-    .uvod { margin: 2px 4px 2px; font-size: 1rem; line-height: 1.45; }
-    .uvod .po { color: #b3261e; font-weight: 600; }
+    #nadpis { font-size: 1.1rem; line-height: 1.35; } #nadpis .po { color: #b3261e; }
     .souhrn { margin: 0 4px 6px; color: var(--seda); font-size: .8rem; }
     .sk { margin: 16px 4px 6px; font-weight: 700; color: var(--seda); font-size: .85rem; border-bottom: 2px solid #e3d3ad; padding-bottom: 3px; }
     .pl { background: #fff; border: 1px solid #d5dbe2; border-left: 5px solid #ba9344; border-radius: 14px; padding: 12px 14px; margin: 14px 0; box-shadow: 0 2px 6px rgba(19,37,61,.08); }
@@ -61,7 +60,6 @@
       <h1 id="nadpis">K zaplacení</h1>
       <button class="tlacitko vedlejsi male" id="obnovit">↻ Obnovit</button>
     </div>
-    <p class="uvod" id="uvod"></p>
     <p class="souhrn" id="souhrn"></p>
     <div id="zprava"></div>
     <div id="seznam"></div>
@@ -117,7 +115,6 @@ async function volej(akce, extra, tlacitko) {
 }
 
 function vykresli() {
-  $('nadpis').textContent = 'Ahoj Koljo 👋';
   const f = n => String(n).padStart(2, '0'), d = new Date();
   const dnes = d.getFullYear() + '-' + f(d.getMonth() + 1) + '-' + f(d.getDate());
   const za7 = new Date(d.getTime() + 7 * 864e5), d7 = za7.getFullYear() + '-' + f(za7.getMonth() + 1) + '-' + f(za7.getDate());
@@ -127,9 +124,8 @@ function vykresli() {
   const czk = platby.filter(x => x.mena === 'CZK').reduce((s, x) => s + x.castka, 0);
   const po = platby.filter(x => skupina(x) === 0).length;
   const n = platby.length, slovo = n === 1 ? 'platba' : n < 5 ? 'platby' : 'plateb';
-  $('uvod').innerHTML = !n ? 'Teď nemáš nic k zaplacení 👍'
-    : (n === 1 ? 'Tady je platba, která čeká na úhradu.' : 'Tady jsou platby, které čekají na úhradu.') + ' Celkem ' + n + ' ' + slovo + ' za <b>' + kc(czk) + '</b>.' +
-      (po ? ' <span class="po">' + (po === 1 ? 'Jedna je' : po + (po < 5 ? ' jsou' : ' je')) + ' už po splatnosti.</span>' : '');
+  $('nadpis').innerHTML = !n ? 'Ahoj Koljo, nemáš nic k zaplacení 👍'
+    : 'Ahoj Koljo, k zaplacení máš ' + n + ' ' + slovo + ' za ' + kc(czk) + '.' + (po ? ' <span class="po">(' + po + ' po splatnosti)</span>' : '');
   $('souhrn').textContent = data.aktualizovano ? 'stav k ' + data.aktualizovano : '';
   const s = $('seznam'); s.innerHTML = '';
   if (!platby.length) return;
