@@ -1,5 +1,5 @@
-// VERZE 2026-12-19 14:13 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PRIJEM = '2026-12-19 14:13';
+// VERZE 2026-12-20 12:30 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_PRIJEM = '2026-12-20 12:30';
 /**
  * LUX Koupelny – Prijem.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -34,7 +34,7 @@ function doPost(e) {
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const akce = String(p.akce || '');
     vysledek = { ok: true, data: akce.indexOf('sprava_') === 0 ? apiSprava_(p)
-      : akce.indexOf('ucetni_') === 0 ? apiUcetni_(p) : apiOdesilatel_(p) };
+      : akce.indexOf('ucetni_') === 0 ? apiUcetni_(p) : akce.indexOf('klient_') === 0 ? apiKlient_(p) : apiOdesilatel_(p) };
   } catch (err) {
     vysledek = { ok: false, chyba: String(err && err.message || err) };
   }

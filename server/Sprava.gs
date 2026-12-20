@@ -1,5 +1,5 @@
-// VERZE 2026-12-19 15:57 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-19 15:57';
+// VERZE 2026-12-20 12:30 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-20 12:30';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -220,6 +220,7 @@ function apiSprava_(p) {
   if (!admin || p.a !== admin) throw new Error('Přístup odepřen. Odkaz na Správu je neplatný.');
   const sh = listOdesilatelu_();
 
+  if (String(p.akce).indexOf('sprava_klient_') === 0) return Object.assign(prehled_(sh), spravaKlient_(p));   // Platby.gs
   switch (p.akce) {
     case 'sprava_prehled': return prehled_(sh);
     case 'sprava_pridat': {
@@ -358,7 +359,8 @@ function apiSprava_(p) {
 function verzeServeru_() {
   return { sprava: typeof VERZE_SPRAVA !== 'undefined' ? VERZE_SPRAVA : '',
     prijem: typeof VERZE_PRIJEM !== 'undefined' ? VERZE_PRIJEM : '',
-    zpracovani: typeof VERZE_ZPRACOVANI !== 'undefined' ? VERZE_ZPRACOVANI : '' };
+    zpracovani: typeof VERZE_ZPRACOVANI !== 'undefined' ? VERZE_ZPRACOVANI : '',
+    platby: typeof VERZE_PLATBY !== 'undefined' ? VERZE_PLATBY : '' };
 }
 
 function prehled_(sh) {
@@ -396,7 +398,15 @@ function prehled_(sh) {
   }
   let slozka = null;
   try { const f = korenovaSlozka_(); slozka = { nazev: f.getName(), url: f.getUrl() }; } catch (e) { /* chybí */ }
-  return { odesilatele, doklady, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ai: stavAi_(), verze: verzeServeru_() };
+  let klient = null;
+  try { klient = stavKlienta_(); } catch (e) { /* Platby.gs ještě není vložený */ }
+  return { odesilatele, doklady, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ai: stavAi_(), verze: verzeServeru_(), klient };
+}
+
+/** Ruční závazky a potvrzení klienta pro záložku Platby (bez Platby.gs prázdné). */
+function platbyProUcetni_(ss) {
+  if (typeof zavazkyVse_ !== 'function') return { zavazky: null, potvrzene: {} };
+  try { return { zavazky: zavazkyVse_(ss), potvrzene: potvrzeneDoklady_(ss) }; } catch (e) { return { zavazky: null, potvrzene: {}, chybaPlateb: String(e.message || e) }; }
 }
 
 /** Odkaz do aplikace pro účetní (jen prohlížení dokladů). */
@@ -508,6 +518,13 @@ function apiUcetni_(p) {
       props.setProperty('ZKRATKY', JSON.stringify(zk));
       break;
     }
+    case 'ucetni_zavazek': {   // Platby.gs: ruční závazek (nový / úprava)
+      const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
+      try { ulozZavazek_(p); } finally { lock.releaseLock(); }
+      break;
+    }
+    case 'ucetni_zavazek_smazat': smazZavazek_(p.id); break;
+    case 'ucetni_zrusit_potvrzeni': zrusitPotvrzeni_(p.id); break;
     case 'ucetni_oznamit': {
       const v = odeslatOznameni();
       const data = prehledUcetni_();
@@ -547,7 +564,7 @@ function prehledUcetni_() {
   const emaily = emailyOdesilatelu_(ss);
   return { doklady, slozka, mesice: mesicniSouhrn_(ss), oznameni: historieOznameni_(ss), emaily: Object.keys(emaily),
     ai: !!prop_('GEMINI_KLIC', true), tabulka: sh ? ss.getUrl() : '', organizace: organizaceProUcetni_(sh), zkratky: zkratky_(),
-    server: { duplicity: prop_('DUPLICITY_STAV', true) || '' } };
+    server: { duplicity: prop_('DUPLICITY_STAV', true) || '' }, ...platbyProUcetni_(ss) };
 }
 
 function zkratky_() {

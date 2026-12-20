@@ -94,6 +94,7 @@
     .stitek { font-size: .72rem; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--svetla); white-space: nowrap; }
     .stitek.hotovost { background: #e6f1e3; color: #1a5e2b; } .stitek.karta { background: #fdf0d8; color: #8a5a00; } .stitek.faktura { background: #e3ecf8; color: #1f4f8a; }
     .stitek.predpis { background: #efe6f6; color: #5b2f86; } .stitek.ceka { background: #eee; color: #666; }
+    .stitek.zavazek { background: #e6f1e3; color: #1a5e2b; }
     .stitek.pdp { background: #fff3cd; color: #7a4d00; border: 1px solid #e8c770; }
     .stitek.duplicita { background: #444; color: #fff; } .stitek.vraceno { background: #b3261e; color: #fff; }
     .dok.dup { opacity: .75; border-left-color: #444; background: #f4f4f4; }
@@ -433,7 +434,7 @@ function vykresli() {
   $('zalDuplicity').hidden = !dupl.length && rezim !== 'duplicity';
   $('zalVracene').hidden = !data.doklady.some(d => vRezimu(d, 'vracene')) && rezim !== 'vracene';
   // Počty u záložek: stejný výběr jako seznam (účetní jednotka, období, druh, hledání)
-  document.querySelectorAll('[data-pocet]').forEach(el => { const n = filtruj(el.dataset.pocet).length; el.textContent = n ? '(' + n + ')' : ''; });
+  document.querySelectorAll('[data-pocet]').forEach(el => { const n = filtruj(el.dataset.pocet).length + (el.dataset.pocet === 'platby' ? zavazkyPlateb().length : 0); el.textContent = n ? '(' + n + ')' : ''; });
   $('smazatVse').hidden = rezim !== 'duplicity' || !vyber.length;
   if (data.ai === false) $('souhrn').textContent += ' · rozpoznávání dokladů zatím není zapnuté';
 
@@ -787,7 +788,8 @@ function vykresliPlatby(s) {
   const d0 = iso(dnes), d7 = iso(new Date(dnes.getTime() + 7 * 864e5));
   const skupina = d => { const sp = d.z.splatnost; return !sp ? 3 : sp < d0 ? 0 : sp <= d7 ? 1 : 2; };
   const NAZVY = ['Po splatnosti', 'Splatné do 7 dní', 'Splatné později', 'Bez data splatnosti'];
-  const serazene = vyber.slice().sort((a, b) => skupina(a) - skupina(b) || String(a.z.splatnost).localeCompare(String(b.z.splatnost)) || a.doklad.localeCompare(b.doklad));
+  s.append(blokZavazku());
+  const serazene = vyber.concat(zavazkyPlateb()).sort((a, b) => skupina(a) - skupina(b) || String(a.z.splatnost).localeCompare(String(b.z.splatnost)) || a.doklad.localeCompare(b.doklad));
   const soucet = arr => arr.reduce((x, d) => x + czk(d), 0);
   const po = serazene.filter(d => skupina(d) === 0);
   $('souhrn').textContent = 'K úhradě: ' + serazene.length + ' · celkem ' + kc(soucet(serazene)) + (po.length ? ' · po splatnosti ' + po.length + ' (' + kc(soucet(po)) + ')' : '');
@@ -800,11 +802,13 @@ function vykresliPlatby(s) {
     }
     s.append(radekPlatby(d, g === 0));
   });
-  if (!serazene.length) s.innerHTML = '<p class="rada">Nic nečeká na zaplacení.</p>';
+  if (!serazene.length) s.insertAdjacentHTML('beforeend', '<p class="rada">Nic nečeká na zaplacení.</p>');
 }
 
 function radekPlatby(d, po) {
+  if (d.zavazek) return radekZavazku(d, po);
   const z = d.z, el = document.createElement('div');
+  const potvrzeno = (data.potvrzene || {})[d.doklad];
   el.className = 'dok' + (vybrany === d.doklad ? ' vybrany' : '');
   const castka = z.mena && z.mena !== 'CZK' ? z.castka + ' ' + esc(z.mena) : kc(z.castka);
   const chybi = !qrUcet(z.ucet) ? 'chybí účet' : '';
@@ -815,6 +819,7 @@ function radekPlatby(d, po) {
     '<div class="r2">' + [z.cislo ? 'č. ' + esc(z.cislo) : '', z.vs ? 'VS ' + esc(z.vs) : '', z.ucet ? 'účet ' + esc(z.ucet) : '', infoPdp(z),
       jednotka() ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>', z.zauctovano ? '📗 zaúčtováno' : ''].filter(Boolean).join(' · ') + '</div>' +
     (chybi ? '<div class="up">⚠️ Chybí účet dodavatele – QR nejde vytvořit, doplňte přes ✎ Opravit údaje</div>' : '') +
+    (potvrzeno ? '<div class="r2" style="color:#1a5e2b">👤 Klient potvrdil úhradu ' + dt(potvrzeno) + ' (čeká na výpis z banky) <button class="jemne" data-a="nepotvrzeno">Zrušit potvrzení</button></div>' : '') +
     '</div><div class="prava"><span class="kc">' + castka + '</span>' +
     (chybi ? '' : '<button class="jemne qrBtn" data-a="qr">▦ QR platba</button>') +
     '<div class="akce"><button data-a="nahled">👁 Zobrazit</button><button data-a="upravit">✎ Opravit údaje</button></div></div>';
@@ -822,9 +827,95 @@ function radekPlatby(d, po) {
   el.onclick = e => { if (!e.target.closest('button, a, input, select, .uprava')) nahled(d, false); };
   na('nahled', () => nahled(d, false));
   na('qr', () => qrPlatba(d));
+  na('nepotvrzeno', ev => volej('ucetni_zrusit_potvrzeni', { id: d.doklad }, ev.target).then(ok => ok && toast('Potvrzení zrušeno – klientovi se platba znovu nabízí')));
   na('upravit', () => { if (otevrene.has(d.doklad)) otevrene.delete(d.doklad); else otevrene.add(d.doklad); vykresli(); });
   if (otevrene.has(d.doklad)) el.append(formularUpravy(d));
   return el;
+}
+
+// ---------------------------------------------------------------- ruční závazky (Platby.gs na serveru)
+const OPAKOVANI = { '': 'jednorázově', mesicne: 'každý měsíc', ctvrtletne: 'každé čtvrtletí' };
+/** Ruční závazky jako položky platebního kalendáře (jen nejbližší nezaplacená splatnost). */
+function zavazkyPlateb() {
+  return (data && data.zavazky || []).filter(x => x.splatnost && x.castka > 0).map(x => ({
+    doklad: x.id, kdo: '', zavazek: x,
+    z: { druh: 'zavazek', dodavatel: x.prijemce, castka: x.castka, mena: 'CZK', splatnost: x.splatnost, vs: x.vs, ss: x.ss, ks: x.ks, ucet: x.ucet, popis: x.zprava, cislo: '' } }));
+}
+
+function radekZavazku(d, po) {
+  const x = d.zavazek, z = d.z, el = document.createElement('div');
+  el.className = 'dok' + (vybrany === d.doklad ? ' vybrany' : '');
+  el.innerHTML = '<div class="levo"><div class="r1"><span class="c' + (po ? ' po-spl' : '') + '">' + dt(z.splatnost) + '</span>' +
+    '<span class="n">' + esc(x.id) + '</span><span class="stitek zavazek">Závazek</span>' +
+    '<span class="k"><b>' + esc(x.prijemce) + '</b>' + (x.zprava ? ' · ' + esc(x.zprava) : '') + '</span></div>' +
+    '<div class="r2">' + ['účet ' + esc(x.ucet), x.vs ? 'VS ' + esc(x.vs) : '', x.ss ? 'SS ' + esc(x.ss) : '', x.ks ? 'KS ' + esc(x.ks) : '', esc(OPAKOVANI[x.opakovani] || ''),
+      x.zaplacenoDo ? 'zaplaceno do ' + dt(x.zaplacenoDo) : ''].filter(Boolean).join(' · ') + '</div>' +
+    (x.poznamka ? '<div class="r2">📝 ' + esc(x.poznamka) + '</div>' : '') +
+    '</div><div class="prava"><span class="kc">' + kc(z.castka) + '</span><button class="jemne qrBtn" data-a="qr">▦ QR platba</button>' +
+    '<div class="akce"><button data-a="upravit">✎ Upravit</button><button class="vratit" data-a="smazat">🗑 Smazat</button></div></div>';
+  const na = (a, fn) => { const b = el.querySelector('[data-a=' + a + ']'); if (b) b.onclick = ev => { ev.stopPropagation(); fn(ev); }; };
+  na('qr', () => qrPlatba(d));
+  na('upravit', () => { otevrene.has('zv' + x.id) ? otevrene.delete('zv' + x.id) : otevrene.add('zv' + x.id); vykresli(); });
+  na('smazat', ev => {
+    const t = ev.target;
+    if (!t.dataset.potvrdit) { t.dataset.potvrdit = '1'; t.textContent = 'Opravdu smazat? Klepněte znovu'; setTimeout(() => { delete t.dataset.potvrdit; t.textContent = '🗑 Smazat'; }, 5000); return; }
+    volej('ucetni_zavazek_smazat', { id: x.id }, t).then(ok => ok && toast('Závazek smazán'));
+  });
+  if (otevrene.has('zv' + x.id)) el.append(formularZavazku(x));
+  return el;
+}
+
+/** Šablony pro OSVČ bez zaměstnanců a plátce DPH. Účet a symboly se doplní podle pokynů úřadu / pojišťovny. */
+const SABLONY = {
+  socialni: { prijemce: 'OSSZ – sociální pojištění OSVČ', zprava: 'Záloha sociální pojištění', opakovani: 'mesicne', splatnost: (r, m) => new Date(r, m + 1, 0),
+    rada: 'Záloha za měsíc je splatná do konce téhož měsíce. Účet příslušné OSSZ a variabilní symbol najdete na ePortálu ČSSZ nebo v dopise od OSSZ.' },
+  zdravotni: { prijemce: 'Zdravotní pojišťovna – pojištění OSVČ', zprava: 'Záloha zdravotní pojištění', opakovani: 'mesicne', splatnost: (r, m) => new Date(r, m + 1, 8),
+    rada: 'Záloha za měsíc je splatná do 8. dne následujícího měsíce. Účet pro OSVČ a variabilní symbol podle pokynů vaší pojišťovny.' },
+  dph: { prijemce: 'Finanční úřad – DPH', zprava: 'DPH', opakovani: 'mesicne', splatnost: (r, m) => new Date(r, m + 1, 25),
+    rada: 'DPH je splatná do 25. dne po skončení zdaňovacího období (měsíc nebo čtvrtletí). Účet finančního úřadu pro DPH (předčíslí 705) a variabilní symbol podle pokynů finanční správy (obvykle DIČ bez CZ). Částku doplňte podle přiznání.' },
+};
+
+function blokZavazku() {
+  const box = document.createElement('div');
+  if (data.zavazky === null) { box.innerHTML = '<p class="rada">Ruční závazky budou k dispozici po vložení souboru Platby.gs na server.</p>'; return box; }
+  box.innerHTML = '<button class="tlacitko vedlejsi male" data-a="novy">+ Přidat závazek (sociální, zdravotní, daně…)</button>';
+  box.querySelector('[data-a=novy]').onclick = () => { otevrene.has('zvnovy') ? otevrene.delete('zvnovy') : otevrene.add('zvnovy'); vykresli(); };
+  if (otevrene.has('zvnovy')) box.append(formularZavazku(null));
+  return box;
+}
+
+function formularZavazku(x) {
+  const f = document.createElement('div'); f.className = 'uprava';
+  const v = x || { prijemce: '', ucet: '', castka: '', vs: '', ss: '', ks: '', prvni: '', opakovani: '', zprava: '', poznamka: '' };
+  const pole = (n, l, h, typ, extra) => '<div' + (extra || '') + '><label>' + l + '</label><input type="' + (typ || 'text') + '" name="' + n + '" value="' + esc(h == null ? '' : h) + '"></div>';
+  f.innerHTML = (x ? '' : '<div class="cela"><label>Šablona</label><select name="sablona"><option value="">Vlastní závazek</option>' +
+      '<option value="socialni">Sociální pojištění OSVČ (záloha)</option><option value="zdravotni">Zdravotní pojištění OSVČ (záloha)</option><option value="dph">DPH – finanční úřad</option></select>' +
+      '<p class="rada" data-rada style="margin:4px 0 0"></p></div>') +
+    pole('prijemce', 'Příjemce', v.prijemce, 'text', ' class="cela" style="grid-column:span 2"') +
+    pole('ucet', 'Účet (123456789/0710 nebo IBAN)', v.ucet, 'text', ' style="grid-column:span 2"') +
+    pole('castka', 'Částka (Kč)', typeof v.castka === 'number' ? String(v.castka).replace('.', ',') : v.castka) +
+    pole('splatnost', x && x.opakovani ? 'První splatnost' : 'Splatnost', v.prvni, 'date') +
+    '<div><label>Opakování</label><select name="opakovani">' + Object.keys(OPAKOVANI).map(k => '<option value="' + k + '"' + (k === v.opakovani ? ' selected' : '') + '>' + OPAKOVANI[k] + '</option>').join('') + '</select></div>' +
+    pole('vs', 'Var. symbol', v.vs) + pole('ss', 'Spec. symbol', v.ss) + pole('ks', 'Konst. symbol', v.ks) +
+    pole('zprava', 'Zpráva pro příjemce', v.zprava, 'text', ' style="grid-column:span 2"') + pole('poznamka', 'Poznámka', v.poznamka, 'text', ' style="grid-column:span 2"') +
+    '<div class="cela"><button class="tlacitko hlavni male">Uložit</button><button class="tlacitko vedlejsi male" type="button" data-zavrit>Zavřít</button></div>';
+  const h = n => f.querySelector('[name=' + n + ']');
+  const sab = h('sablona');
+  if (sab) sab.onchange = () => {
+    const t = SABLONY[sab.value]; f.querySelector('[data-rada]').textContent = t ? t.rada : '';
+    if (!t) return;
+    const d = new Date(), sp = t.splatnost(d.getFullYear(), d.getMonth()), p2 = n => String(n).padStart(2, '0');
+    h('prijemce').value = t.prijemce; h('zprava').value = t.zprava; h('opakovani').value = t.opakovani;
+    h('splatnost').value = sp.getFullYear() + '-' + p2(sp.getMonth() + 1) + '-' + p2(sp.getDate());
+  };
+  const klic = x ? 'zv' + x.id : 'zvnovy';
+  f.querySelector('[data-zavrit]').onclick = () => { otevrene.delete(klic); vykresli(); };
+  f.querySelector('.hlavni').onclick = async ev => {
+    const ok = await volej('ucetni_zavazek', { id: x ? x.id : '', prijemce: h('prijemce').value, ucet: h('ucet').value, castka: h('castka').value, splatnost: h('splatnost').value,
+      opakovani: h('opakovani').value, vs: h('vs').value, ss: h('ss').value, ks: h('ks').value, zprava: h('zprava').value, poznamka: h('poznamka').value }, ev.target);
+    if (ok) { otevrene.delete(klic); vykresli(); toast('Závazek uložen'); }
+  };
+  return f;
 }
 
 /** Účet → IBAN (český tvar [předčíslí-]číslo/banka se převede, IBAN zůstane), jinak ''. */
@@ -844,8 +935,10 @@ function spayd(z) {
   const dnes = new Date().toISOString().slice(0, 10);
   const casti = ['SPD', '1.0', 'ACC:' + qrUcet(z.ucet), 'AM:' + z.castka.toFixed(2), 'CC:' + (z.mena || 'CZK')];
   if (z.vs) casti.push('X-VS:' + String(z.vs).replace(/\D/g, '').slice(0, 10));
+  if (z.ss) casti.push('X-SS:' + String(z.ss).replace(/\D/g, '').slice(0, 10));
+  if (z.ks) casti.push('X-KS:' + String(z.ks).replace(/\D/g, '').slice(0, 10));
   if (z.splatnost && z.splatnost >= dnes) casti.push('DT:' + z.splatnost.replace(/-/g, ''));
-  const zprava = bez((z.dodavatel || '') + (z.cislo ? ' ' + z.cislo : '')).slice(0, 60);
+  const zprava = bez(z.druh === 'zavazek' ? z.popis || z.dodavatel : (z.dodavatel || '') + (z.cislo ? ' ' + z.cislo : '')).replace(/[^\x20-\x7e]/g, '').slice(0, 60);
   if (zprava) casti.push('MSG:' + zprava);
   return casti.join('*');
 }
@@ -857,15 +950,15 @@ function qrPlatba(d) {
   if (siroky) box = panel; else { box = document.createElement('div'); box.className = 'nahled'; box.id = 'nahled'; document.body.append(box); }
   const q = qrcode(0, 'M'); q.addData(spayd(z), 'Byte'); q.make();
   const radek = (k, v) => v ? '<tr><td>' + k + '</td><td><b>' + v + '</b></td></tr>' : '';
-  box.innerHTML = '<div class="lista"><b>QR platba · ' + esc(d.doklad) + '</b><button data-v="d">👁 Doklad</button><button data-v="x">✕ Zavřít</button></div>' +
+  box.innerHTML = '<div class="lista"><b>QR platba · ' + esc(d.doklad) + '</b>' + (d.zavazek ? '' : '<button data-v="d">👁 Doklad</button>') + '<button data-v="x">✕ Zavřít</button></div>' +
     '<div class="qr">' + q.createSvgTag({ cellSize: 6, margin: 4, scalable: true }) +
     '<table>' + radek('Příjemce', esc(z.dodavatel)) + radek('Účet', esc(z.ucet)) + radek('IBAN', esc(qrUcet(z.ucet))) +
-    radek('Částka', z.mena && z.mena !== 'CZK' ? z.castka + ' ' + esc(z.mena) : kc(z.castka)) + radek('Var. symbol', esc(z.vs)) +
+    radek('Částka', z.mena && z.mena !== 'CZK' ? z.castka + ' ' + esc(z.mena) : kc(z.castka)) + radek('Var. symbol', esc(z.vs)) + radek('Spec. symbol', esc(z.ss)) + radek('Konst. symbol', esc(z.ks)) +
     radek('Splatnost', z.splatnost ? dt(z.splatnost) : '') + radek('Faktura', esc(z.cislo)) + '</table>' +
     (z.pdp ? '<p class="rada"><b>PDP:</b> dodavateli se platí jen tato částka (bez DPH). Daň ' + kc(danPdp(z)) + ' přizná LUX v přiznání k DPH.</p>' : '') +
     '<p class="rada">Naskenujte v mobilní aplikaci banky (QR platba). Před odesláním zkontrolujte údaje s fakturou.</p></div>';
   if (!siroky) box.onclick = e => { if (e.target === box) zavriNahled(); };
-  box.querySelector('[data-v=d]').onclick = () => nahled(d, false);
+  if (!d.zavazek) box.querySelector('[data-v=d]').onclick = () => nahled(d, false);
   box.querySelector('[data-v=x]').onclick = () => { zavriNahled(); if (siroky) { panel.innerHTML = '<div class="prazdny">Klepněte na doklad vlevo,<br>zobrazí se tady.</div>'; vybrany = ''; oznacVybrany(); } };
   vybrany = d.doklad; oznacVybrany();
 }
