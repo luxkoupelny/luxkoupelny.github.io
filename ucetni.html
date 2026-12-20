@@ -39,8 +39,11 @@
     .dok .info-zauc { font-size: .78rem; color: #13253d; background: #eef1f5; border-radius: 7px; padding: 3px 8px; white-space: nowrap; }
     .dok .uprava { grid-column: 1 / -1; cursor: default; }
     .karta { position: relative; padding: 14px 20px; }
-    .hlavicka { position: relative; margin: -14px -20px 14px; padding: 14px 20px 10px; background: #eef1f5; border-bottom: 1px solid #d6dce4; }
-    .hlavicka > .logo { width: 96px; margin: 0 auto; }
+    .hlavicka { position: relative; margin: -14px -20px 14px; padding: 10px 20px; background: #eef1f5; border-bottom: 1px solid #d6dce4; min-height: 36px; }
+    .nadpis { display: flex; align-items: center; gap: 14px; }
+    .nadpis .logo { width: 58px; max-width: none; margin: 0; }
+    .akce { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; }
+    .akce > * { margin: 0 !important; }
     .horni h1 { font-size: 1.1rem; font-weight: 600; margin: 0; }
     .horni .male { padding: 5px 10px; font-size: .82rem; margin: 0 0 0 4px; border-radius: 7px; }
     .horni .tlacitko.hlavni.male { background: #fff; color: var(--modra); border: 1px solid #c9d1da; }
@@ -59,15 +62,15 @@
     #z-odesilatele input[data-jmeno], #z-odesilatele input[data-email] { padding: 6px 8px !important; }
     .dok .prava .akce { justify-content: flex-end; margin-top: 2px; }
     .dok .prava { max-width: 330px; }
-    .jednotka { position: absolute; top: 16px; left: 20px; display: flex; flex-direction: column; gap: 2px; max-width: calc(50% - 110px); }
+    .jednotka { display: flex; flex-direction: column; gap: 2px; max-width: 320px; }
     .jednotka label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--seda); }
     .jednotka select { font: inherit; font-size: .9rem; font-weight: 600; padding: 5px 8px; border-radius: 7px; border: 1px solid #c9d1da; background: #fff; color: var(--modra); cursor: pointer; max-width: 100%; }
     .jednotka select.vybrana { border-color: #ba9344; box-shadow: 0 0 0 2px #f1e4c6; }
     .jednotka .info { font-size: .72rem; color: var(--seda); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .odesBtn { position: absolute; top: 16px; right: 20px; display: flex; align-items: center; gap: 6px; font: inherit; font-size: .85rem; font-weight: 600; padding: 5px 10px; border-radius: 7px; border: 1px solid #c9d1da; background: #fff; color: var(--modra); cursor: pointer; white-space: nowrap; }
+    .odesBtn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .85rem; font-weight: 600; padding: 5px 10px; border-radius: 7px; border: 1px solid #c9d1da; background: #fff; color: var(--modra); cursor: pointer; white-space: nowrap; }
     .odesBtn:hover { border-color: var(--modra); }
     .odesBtn.aktivni { background: var(--modra); color: #fff; border-color: var(--modra); }
-    @media (max-width: 700px) { .jednotka { position: static; max-width: none; margin-bottom: 8px; } .odesBtn { top: 10px; right: 10px; } }
+    @media (max-width: 700px) { .jednotka { position: static; max-width: none; margin-bottom: 8px; } }
     .prepinace { display: inline-flex; gap: 0; margin: 0 0 10px; border: 1px solid #c9d1da; border-radius: 8px; overflow: hidden; }
     .prepinace button { font: inherit; font-size: .88rem; padding: 6px 14px; border: 0; background: #fff; color: var(--modra); cursor: pointer; }
     .prepinace button.aktivni { background: var(--modra); color: #fff; }
@@ -134,20 +137,19 @@
 </head>
 <body>
 <div class="karta">
-  <header class="hlavicka">
-  <img class="logo" src="logo.png" alt="LUX Koupelny">
-  <button type="button" class="odesBtn" id="odesBtn" title="Nastavení: odesílatelé a zkratky">⚙️ Nastavení</button>
+  <header class="hlavicka" id="hlavicka" hidden>
   <div class="jednotka" id="jednotkaBox" hidden>
     <label for="kdo">Účetní jednotka</label>
     <select id="kdo" autocomplete="off"><option value="">Všechny</option></select>
   </div>
   </header>
-  <div id="bezOdkazu" hidden><h1>Chybí odkaz</h1><p>Otevřete odkaz, který vám poslal správce.</p></div>
+  <div id="bezOdkazu" hidden><img class="logo" src="logo.png" alt="LUX Koupelny"><h1>Chybí odkaz</h1><p>Otevřete odkaz, který vám poslal správce.</p></div>
 
   <div id="aplikace" hidden>
     <div class="horni">
-      <h1>Doklady</h1>
-      <div>
+      <div class="nadpis"><img class="logo" src="logo.png" alt="LUX Koupelny"><h1>Doklady</h1></div>
+      <div class="akce">
+        <button type="button" class="odesBtn" id="odesBtn" title="Nastavení: odesílatelé a zkratky">⚙️ Nastavení</button>
         <a class="tlacitko vedlejsi male" id="slozka" target="_blank" hidden>📁 Složka na Disku</a>
         <button class="tlacitko vedlejsi male" id="exportBtn" title="Soubor XML pro POHODU: Soubor → Datová komunikace → XML import/export">⬇ Export do POHODY</button>
         <button class="tlacitko hlavni male" id="obnovit">↻ Obnovit</button>
@@ -636,6 +638,7 @@ function vykresliJednotku() {
   // Jen jedna jednotka (LUX): přepínač nemá smysl, schová se
   jednaJednotka = jmena.length <= 1;
   $('jednotkaBox').hidden = jednaJednotka;
+  $('hlavicka').hidden = jednaJednotka;
   const platny = jmena.indexOf(vybrany) >= 0 ? vybrany : '';
   sel.classList.toggle('vybrana', !!platny);
   sel.innerHTML = '<option value="">Všechny</option>' + jmena.map(j => '<option' + (j === platny ? ' selected' : '') + '>' + esc(j) + '</option>').join('');
