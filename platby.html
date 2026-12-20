@@ -17,7 +17,12 @@
     .souhrn { margin: 0 4px 6px; color: var(--seda); font-size: .9rem; }
     .sk { margin: 16px 4px 6px; font-weight: 700; color: var(--seda); font-size: .85rem; border-bottom: 2px solid #e3d3ad; padding-bottom: 3px; }
     .pl { background: #fff; border: 1px solid #d5dbe2; border-left: 5px solid #ba9344; border-radius: 14px; padding: 12px 14px; margin: 14px 0; box-shadow: 0 2px 6px rgba(19,37,61,.08); }
-    .pl.otevrena { border: 2px solid #13253d; border-left-width: 6px; box-shadow: 0 4px 14px rgba(19,37,61,.18); }
+    .pl.g0 { background: #fdf0ef; border-color: #f2b8b5; border-left-color: #d93025; }
+    .pl.g1 { background: #fff7eb; border-color: #f5cf96; border-left-color: #e8890c; }
+    .pl.g2 { background: #f1f9f3; border-color: #b4dcbf; border-left-color: #2e8b47; }
+    .pl.g0.otevrena { border-color: #d93025; } .pl.g1.otevrena { border-color: #e8890c; } .pl.g2.otevrena { border-color: #2e8b47; }
+    .pl .qr svg, .pl .udaje { background: #fff; }
+    .pl.otevrena { border-width: 2px; border-left-width: 6px; box-shadow: 0 4px 14px rgba(19,37,61,.18); }
     .pl.chybna { border-left-color: #b3261e; background: #fff8f7; }
     .varovani { background: #fdecea; color: #8c1d18; border: 1px solid #f2b8b5; border-radius: 10px; padding: 9px 11px; margin: 10px 0 2px; font-size: .88rem; }
     .pl .r { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -25,6 +30,10 @@
     .pl .kc { font-weight: 700; font-size: 1.12rem; white-space: nowrap; }
     .pl .info { font-size: .82rem; color: var(--seda); margin-top: 3px; }
     .pl .po { color: #b3261e; font-weight: 600; }
+    .spl { display: inline-block; border: 1.5px solid transparent; border-radius: 8px; padding: 1px 7px; font-weight: 600; white-space: nowrap; }
+    .spl0 { border-color: #d93025; color: #b3261e; background: #fdecea; }
+    .spl1 { border-color: #e8890c; color: #8a4b00; background: #fff4e0; }
+    .spl2 { border-color: #2e8b47; color: #1a5e2b; background: #e8f5eb; }
     .stitek { font-size: .7rem; font-weight: 700; padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
     .stitek.pdp { background: #fff3cd; color: #7a4d00; } .stitek.zav { background: #e6f1e3; color: #1a5e2b; }
     .qr { text-align: center; margin: 12px 0 8px; }
@@ -122,21 +131,21 @@ function vykresli() {
   platby.forEach(pl => {
     const g = skupina(pl);
     if (g !== sk) { sk = g; const h = document.createElement('div'); h.className = 'sk'; h.textContent = NAZVY[g]; s.append(h); }
-    s.append(karta(pl));
+    s.append(karta(pl, g));
   });
 }
 
 function klicPlatby(pl) { return pl.id + '|' + pl.splatnost; }
-function karta(pl) {
+function karta(pl, g) {
   const klic = klicPlatby(pl), jeOtevrena = klic === otevrena;
   const spatnyUcet = kontrolaUctu(pl.ucet).chyba || '';
   if (spatnyUcet) pl = Object.assign({}, pl, { qr: '' });   // chybný účet: žádný QR, ať se nezaplatí jinam
-  const el = document.createElement('div'); el.className = 'pl' + (jeOtevrena ? ' otevrena' : '') + (spatnyUcet ? ' chybna' : '');
+  const el = document.createElement('div'); el.className = 'pl g' + g + (jeOtevrena ? ' otevrena' : '') + (spatnyUcet ? ' chybna' : '');
   const castka = pl.mena === 'CZK' ? kc(pl.castka) : pl.castka + ' ' + esc(pl.mena);
   const radky = [['Příjemce', esc(pl.prijemce)], ['Účet', esc(pl.ucet)], ['Částka', castka], ['Var. symbol', esc(pl.vs)], ['Spec. symbol', esc(pl.ss)], ['Konst. symbol', esc(pl.ks)],
     ['Zpráva', esc(pl.typ === 'zavazek' ? pl.popis : pl.cislo ? 'faktura ' + pl.cislo : '')]].filter(r => r[1]);
   el.innerHTML = '<div class="r"><span class="kdo">' + esc(pl.prijemce) + '</span><span class="kc">' + castka + '</span></div>' +
-    '<div class="info">' + [pl.splatnost ? '<span class="' + (pl.splatnost < new Date().toISOString().slice(0, 10) ? 'po' : '') + '">splatnost ' + dt(pl.splatnost) + '</span>' : 'bez splatnosti',
+    '<div class="info">' + [pl.splatnost ? '<span class="spl spl' + g + '">' + (g === 0 ? 'po splatnosti ' : 'splatnost ') + dt(pl.splatnost) + '</span>' : 'bez splatnosti',
       pl.cislo ? 'faktura ' + esc(pl.cislo) : '', pl.typ === 'zavazek' && pl.popis ? esc(pl.popis) : '',
       pl.pdp ? '<span class="stitek pdp" title="Přenesená daňová povinnost">PDP – bez DPH</span>' : '', pl.opakovani ? '<span class="stitek zav">' + (pl.opakovani === 'ctvrtletne' ? 'každé čtvrtletí' : 'každý měsíc') + '</span>' : ''].filter(Boolean).join(' · ') + '</div>' +
     (spatnyUcet ? '<p class="varovani">⚠️ <b>Tuhle platbu zatím neplať.</b> Číslo účtu příjemce je chybné (' + esc(pl.ucet) + '). Víťa ho opraví.</p>' : '') +

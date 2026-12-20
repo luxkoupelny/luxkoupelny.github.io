@@ -126,6 +126,16 @@
     .qr table { margin: 10px auto 0; font-size: .88rem; text-align: left; border-collapse: collapse; }
     .qr td { padding: 3px 8px; vertical-align: top; } .qr td:first-child { color: var(--seda); white-space: nowrap; }
     .dok .po-spl { color: #b3261e; font-weight: 600; }
+    /* Termín splatnosti v rámečku: červená po splatnosti, oranžová do 7 dní, zelená později */
+    .spl { display: inline-block; border: 1.5px solid transparent; border-radius: 7px; padding: 0 6px; font-weight: 600; white-space: nowrap; }
+    .spl0 { border-color: #d93025; color: #b3261e; background: #fdecea; }
+    .spl1 { border-color: #e8890c; color: #8a4b00; background: #fff4e0; }
+    .spl2 { border-color: #2e8b47; color: #1a5e2b; background: #e8f5eb; }
+    /* Celý řádek platby podbarvený podle splatnosti */
+    .dok.plg0 { background: #fdf0ef; border: 1px solid #f2b8b5; border-left: 5px solid #d93025; border-radius: 8px; margin: 6px 0; }
+    .dok.plg1 { background: #fff7eb; border: 1px solid #f5cf96; border-left: 5px solid #e8890c; border-radius: 8px; margin: 6px 0; }
+    .dok.plg2 { background: #f1f9f3; border: 1px solid #b4dcbf; border-left: 5px solid #2e8b47; border-radius: 8px; margin: 6px 0; }
+    .dok.plg3 { border: 1px solid #e3e6ea; border-radius: 8px; margin: 6px 0; }
     .dok .jemne.qrBtn { color: #13253d; border-color: #13253d; }
     .exportBox { border: 1px solid #c9d1da; border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; background: #fafbfc; }
     .exportBox h2 { margin: 0 0 8px; font-size: 1.02rem; }
@@ -843,7 +853,7 @@ function vykresliPlatby(s) {
   const iso = d => d.getFullYear() + '-' + f(d.getMonth() + 1) + '-' + f(d.getDate());
   const d0 = iso(dnes), d7 = iso(new Date(dnes.getTime() + 7 * 864e5));
   const skupina = d => { const sp = d.z.splatnost; return !sp ? 3 : sp < d0 ? 0 : sp <= d7 ? 1 : 2; };
-  const NAZVY = ['Po splatnosti', 'Splatné do 7 dní', 'Splatné později', 'Bez data splatnosti'];
+  const NAZVY = ['Po splatnosti', 'Splatné do 7 dní', 'Splatné za více než 7 dní', 'Bez data splatnosti'];
   s.append(blokZavazku());
   const serazene = vyber.concat(zavazkyPlateb()).sort((a, b) => skupina(a) - skupina(b) || String(a.z.splatnost).localeCompare(String(b.z.splatnost)) || a.doklad.localeCompare(b.doklad));
   const soucet = arr => arr.reduce((x, d) => x + czk(d), 0);
@@ -856,7 +866,7 @@ function vykresliPlatby(s) {
       sk = g; const cast = serazene.filter(x => skupina(x) === g);
       const h = document.createElement('div'); h.className = 'den'; h.textContent = NAZVY[g] + ' · ' + cast.length + ' · ' + kc(soucet(cast)); s.append(h);
     }
-    s.append(radekPlatby(d, g === 0));
+    s.append(radekPlatby(d, g));
   });
   if (!serazene.length) s.insertAdjacentHTML('beforeend', '<p class="rada">Nic nečeká na zaplacení.</p>');
 }
@@ -865,11 +875,11 @@ function radekPlatby(d, po) {
   if (d.zavazek) return radekZavazku(d, po);
   const z = d.z, el = document.createElement('div');
   const potvrzeno = (data.potvrzene || {})[d.doklad];
-  el.className = 'dok' + (vybrany === d.doklad ? ' vybrany' : '');
+  el.className = 'dok plg' + po + (vybrany === d.doklad ? ' vybrany' : '');
   const castka = z.mena && z.mena !== 'CZK' ? z.castka + ' ' + esc(z.mena) : kc(z.castka);
   const chybi = !qrUcet(z.ucet) ? 'chybí účet' : '', ku = kontrolaUctu(z.ucet), vadaUctu = ku.chyba || ku.varovani || '';
   el.innerHTML = '<div class="levo"><div class="r1">' +
-    '<span class="c' + (po ? ' po-spl' : '') + '">' + (z.splatnost ? dt(z.splatnost) : '–') + '</span>' +
+    '<span class="c spl spl' + po + '">' + (z.splatnost ? dt(z.splatnost) : '–') + '</span>' +
     '<span class="n">' + esc(d.doklad) + '</span>' + '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh]) + '</span>' + stitekPdp(z) +
     '<span class="k"><b>' + esc(z.dodavatel || 'Neznámý dodavatel') + '</b>' + (z.popis ? ' · ' + esc(z.popis) : '') + '</span></div>' +
     '<div class="r2">' + [z.cislo ? 'č. ' + esc(z.cislo) : '', z.vs ? 'VS ' + esc(z.vs) : '', z.ucet ? 'účet ' + esc(z.ucet) : '', infoPdp(z),
@@ -900,8 +910,8 @@ function zavazkyPlateb() {
 
 function radekZavazku(d, po) {
   const x = d.zavazek, z = d.z, el = document.createElement('div');
-  el.className = 'dok' + (vybrany === d.doklad ? ' vybrany' : '');
-  el.innerHTML = '<div class="levo"><div class="r1"><span class="c' + (po ? ' po-spl' : '') + '">' + dt(z.splatnost) + '</span>' +
+  el.className = 'dok plg' + po + (vybrany === d.doklad ? ' vybrany' : '');
+  el.innerHTML = '<div class="levo"><div class="r1"><span class="c spl spl' + po + '">' + dt(z.splatnost) + '</span>' +
     '<span class="n">' + esc(x.id) + '</span><span class="stitek zavazek">Závazek</span>' +
     '<span class="k"><b>' + esc(x.prijemce) + '</b>' + (x.zprava ? ' · ' + esc(x.zprava) : '') + '</span></div>' +
     '<div class="r2">' + ['účet ' + esc(x.ucet), x.vs ? 'VS ' + esc(x.vs) : '', x.ss ? 'SS ' + esc(x.ss) : '', x.ks ? 'KS ' + esc(x.ks) : '', esc(OPAKOVANI[x.opakovani] || ''),
