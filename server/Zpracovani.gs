@@ -1,5 +1,5 @@
-// VERZE 2026-12-19 17:45 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-19 17:45';
+// VERZE 2026-12-20 11:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-20 11:30';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ const DK = {
   ODBERATEL: 30, ODB_ICO: 31, POSILA: 32,
   // Plátce DPH: rozpis DPH podle sazeb, účet dodavatele (QR platba), úhrada (z výpisů)
   DUZP: 33, DIC: 34, ZAKLAD21: 35, DPH21: 36, ZAKLAD12: 37, DPH12: 38, ZAKLAD0: 39, UCET: 40, ZAPLACENO: 41, PLATBA: 42,
+  PDP: 43,   // přenesená daňová povinnost (§ 92e): sazba, kterou daň přizná odběratel (21 / 12), jinak prázdné
 };
 const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO',
   'Číslo dokladu', 'Var. symbol', 'Popis', 'Částka vč. DPH', 'Měna', 'Úhrada', 'Čitelnost', 'Upozornění', 'Kontrola',
@@ -36,7 +37,7 @@ const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu
   'Poznámka účetní', 'Stav zpracování', 'Pokusy', 'Závažnost', 'Zaúčtováno', 'Otisk souboru', 'Není duplicita',
   'Odběratel na dokladu', 'IČO odběratele', 'Odeslal(a)',
   'DUZP', 'DIČ dodavatele', 'Základ 21 %', 'DPH 21 %', 'Základ 12 %', 'DPH 12 %', 'Bez DPH (0 %, osvobozeno)', 'Účet dodavatele',
-  'Zaplaceno', 'Úhrada podle výpisu'];
+  'Zaplaceno', 'Úhrada podle výpisu', 'PDP – sazba samovyměření'];
 const DRUHY = { hotovost: 'Hotovost', karta: 'Platba kartou', faktura: 'Faktura', predpis: 'Předpis', jine: 'Jiné' };
 /** Zaplaceno na místě (hotově nebo kartou): neschvaluje se, jen zaúčtuje. */
 const naMiste_ = druh => druh === 'hotovost' || druh === 'karta';
@@ -259,7 +260,10 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   nastav(DK.ODB_ICO, icoZTextu_(v.odberatel_ico));
   nastav(DK.DUZP, datumZTextu_(v.duzp) || '');
   nastav(DK.DIC, String(v.dodavatel_dic || '').replace(/\s/g, '').toUpperCase().slice(0, 14));
-  const roz = rozpisDph_(v.dph);
+  // Přenesená daňová povinnost: dodavatel DPH neúčtuje, daň přizná LUX (samovyměření). Částka = základ.
+  const pdp = v.pdp === true;
+  nastav(DK.PDP, pdp ? ([21, 12].indexOf(v.pdp_sazba) >= 0 ? v.pdp_sazba : 21) : '');
+  const roz = pdp ? Object.assign(rozpisDph_([]), { z0: typeof v.castka === 'number' ? v.castka : '' }) : rozpisDph_(v.dph);
   [[DK.ZAKLAD21, roz.z21], [DK.DPH21, roz.d21], [DK.ZAKLAD12, roz.z12], [DK.DPH12, roz.d12], [DK.ZAKLAD0, roz.z0]].forEach(([sl, h]) => nastav(sl, h));
   nastav(DK.UCET, ucetDodavatele_(v.ucet, v.iban));
   // Rozpis DPH musí sedět na celkovou částku (tolerance 1 Kč na zaokrouhlení); jiná sazba než 21/12/0 = ověřit
@@ -332,6 +336,9 @@ const AI_POKYN = [
   'castka je vždy celková částka vč. DPH. Čísla piš jako čísla s desetinnou tečkou.',
   'dph = rozpis DPH přesně podle dokladu: pro každou sazbu jeden řádek {sazba (21, 12 nebo 0), zaklad = základ daně, dan = výše DPH}.',
   'Plnění osvobozené nebo bez DPH = sazba 0, dan 0. Když doklad rozpis DPH neuvádí (neplátce, paragon bez rozpisu), vrať prázdné pole. Nic nedopočítávej.',
+  'pdp = true, když je doklad v režimu přenesené daňové povinnosti (tuzemský reverse charge, § 92a–92e zákona o DPH, typicky stavební a montážní práce):',
+  'na dokladu je např. „daň odvede zákazník“, „přenesená daňová povinnost“, „režim přenesení daňové povinnosti“, „§ 92e“, „reverse charge“ a DPH na něm není vyčíslena.',
+  'U PDP: castka = částka k úhradě (bez DPH), dph = prázdné pole, pdp_sazba = sazba DPH, kterou má odběratel přiznat, jen když je na dokladu uvedená (21 nebo 12), jinak null.',
   'ucet = číslo bankovního účtu dodavatele pro úhradu v českém tvaru (např. 19-2000145399/0800 nebo 2000145399/0800), iban = IBAN, jen když jsou uvedené.',
   'druh: "hotovost" = paragon, účtenka nebo pokladní doklad zaplacený na místě HOTOVĚ;',
   '"karta" = paragon, účtenka nebo doklad zaplacený PLATEBNÍ KARTOU (na dokladu je např. „platba kartou“, „karta“, VISA, Mastercard, Maestro, maskované číslo karty ****1234, výpis z terminálu, Apple/Google Pay, online platba kartou);',
@@ -375,6 +382,7 @@ const AI_SCHEMA = {
     dph: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
       sazba: { type: 'NUMBER' }, zaklad: { type: 'NUMBER', nullable: true }, dan: { type: 'NUMBER', nullable: true } }, required: ['sazba'] } },
     ucet: { type: 'STRING' }, iban: { type: 'STRING' },
+    pdp: { type: 'BOOLEAN' }, pdp_sazba: { type: 'NUMBER', nullable: true },
     castka: { type: 'NUMBER', nullable: true }, mena: { type: 'STRING' },
     uhrada: { type: 'STRING', enum: ['hotove', 'kartou', 'prevodem', 'neuvedeno'] },
     polozky: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
@@ -389,7 +397,7 @@ const AI_SCHEMA = {
   },
   required: ['druh', 'datum', 'dodavatel', 'castka', 'citelnost', 'jistota', 'stranky'],
   propertyOrdering: ['druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
-    'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'dph', 'ucet', 'iban', 'podpis',
+    'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'dph', 'pdp', 'pdp_sazba', 'ucet', 'iban', 'podpis',
     'polozky', 'citelnost', 'jistota', 'problem', 'pocet_dokladu', 'stranky'],
 };
 
@@ -525,7 +533,7 @@ function kontrolaNalezitosti_(v, org, cervena, oranzova) {
   // Plátce DPH (uvádí DIČ): daňový doklad musí mít DUZP a sazbu/výši DPH
   if (v.druh === 'faktura' && /^[A-Z]{2}\d{8,10}$/.test(String(v.dodavatel_dic || '').replace(/\s/g, '').toUpperCase())) {
     if (!datumZTextu_(v.duzp)) oranzova('Chybí datum zdanitelného plnění (DUZP)');
-    if (v.dph_uvedeno === false) oranzova('Chybí sazba a výše DPH');
+    if (v.dph_uvedeno === false && v.pdp !== true) oranzova('Chybí sazba a výše DPH');
   }
 }
 
@@ -860,6 +868,14 @@ function opravDoklad_(p) {
     r[DK.CASTKA - 1] = String(p.castka).trim() === '' ? '' : (isFinite(c) ? Math.round(c * 100) / 100 : r[DK.CASTKA - 1]);
   }
   if (p.dodavatel !== undefined) r[DK.DODAVATEL - 1] = String(p.dodavatel).slice(0, 120);
+  if (p.pdp !== undefined) {
+    const sazba = Number(p.pdp);
+    r[DK.PDP - 1] = sazba === 21 || sazba === 12 ? sazba : '';
+    if (r[DK.PDP - 1]) {   // PDP: celá částka je základ, bez rozpisu DPH dodavatele
+      [DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12].forEach(c => { r[c - 1] = ''; });
+      r[DK.ZAKLAD0 - 1] = typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : '';
+    }
+  }
   if (p.splatnost !== undefined) r[DK.SPLATNOST - 1] = datumZTextu_(p.splatnost) || '';
   if (p.vs !== undefined) r[DK.VS - 1] = String(p.vs).replace(/\D/g, '').slice(0, 10);
   if (p.ucet !== undefined) {
@@ -998,6 +1014,7 @@ function dokladyProPrehled_(ss) {
       duzp: fd(r[DK.DUZP - 1]), dic: String(r[DK.DIC - 1] || ''), ucet: String(r[DK.UCET - 1] || ''),
       dph: [DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12, DK.ZAKLAD0].map(c => typeof r[c - 1] === 'number' ? r[c - 1] : null),
       zaplaceno: fd(r[DK.ZAPLACENO - 1]), platba: String(r[DK.PLATBA - 1] || ''),
+      pdp: typeof r[DK.PDP - 1] === 'number' ? r[DK.PDP - 1] : null,
     };
   });
   return m;
