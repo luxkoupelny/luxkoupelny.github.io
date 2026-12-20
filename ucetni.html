@@ -97,6 +97,7 @@
     .stitek { font-size: .72rem; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--svetla); white-space: nowrap; }
     .stitek.hotovost { background: #e6f1e3; color: #1a5e2b; } .stitek.karta { background: #fdf0d8; color: #8a5a00; } .stitek.faktura { background: #e3ecf8; color: #1f4f8a; }
     .stitek.predpis { background: #efe6f6; color: #5b2f86; } .stitek.ceka { background: #eee; color: #666; }
+    .chyba-form { color: #b3261e; background: #fdecea; border-radius: 6px; padding: 6px 10px; margin: 0 0 8px; font-size: .85rem; }
     .stitek.zavazek { background: #e6f1e3; color: #1a5e2b; }
     .stitek.pdp { background: #fff3cd; color: #7a4d00; border: 1px solid #e8c770; }
     .stitek.duplicita { background: #444; color: #fff; } .stitek.vraceno { background: #b3261e; color: #fff; }
@@ -291,7 +292,8 @@ if (!p.s || !p.u) {
   document.querySelectorAll('[data-po]').forEach(b => b.onclick = () => {
     document.querySelectorAll('[data-po]').forEach(x => x.classList.toggle('aktivni', x === b)); poSouhrnu = b.dataset.po; vykresliMesice();
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) volej('ucetni_prehled'); });
+  // Po návratu do okna obnovit – ale ne, když je rozepsaná úprava (formulář by se vymazal)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('.uprava')) volej('ucetni_prehled'); });
   document.querySelectorAll('[data-zalozka]').forEach(b => b.onclick = () => {
     document.querySelectorAll('[data-zalozka]').forEach(x => x.classList.toggle('aktivni', x === b));
     const z = b.dataset.zalozka, seznamovy = REZIMY.indexOf(z) >= 0;
@@ -904,7 +906,7 @@ const SABLONY = {
 
 function blokZavazku() {
   const box = document.createElement('div');
-  if (data.zavazky === null) { box.innerHTML = '<p class="rada">Ruční závazky budou k dispozici po vložení souboru Platby.gs na server.</p>'; return box; }
+  if (data.zavazky == null) { box.innerHTML = '<p class="rada">Ruční závazky budou k dispozici po vložení souboru Platby.gs na server.</p>'; return box; }
   box.innerHTML = '<button class="tlacitko vedlejsi male" data-a="novy">+ Přidat závazek (sociální, zdravotní, daně…)</button>';
   box.querySelector('[data-a=novy]').onclick = () => { otevrene.has('zvnovy') ? otevrene.delete('zvnovy') : otevrene.add('zvnovy'); vykresli(); };
   if (otevrene.has('zvnovy')) box.append(formularZavazku(null));
@@ -925,7 +927,7 @@ function formularZavazku(x) {
     '<div><label>Opakování</label><select name="opakovani">' + Object.keys(OPAKOVANI).map(k => '<option value="' + k + '"' + (k === v.opakovani ? ' selected' : '') + '>' + OPAKOVANI[k] + '</option>').join('') + '</select></div>' +
     pole('vs', 'Var. symbol', v.vs) + pole('ss', 'Spec. symbol', v.ss) + pole('ks', 'Konst. symbol', v.ks) +
     pole('zprava', 'Zpráva pro příjemce', v.zprava, 'text', ' style="grid-column:span 2"') + pole('poznamka', 'Poznámka', v.poznamka, 'text', ' style="grid-column:span 2"') +
-    '<div class="cela"><button class="tlacitko hlavni male">Uložit</button><button class="tlacitko vedlejsi male" type="button" data-zavrit>Zavřít</button></div>';
+    '<div class="cela"><p class="chyba-form" data-chyba hidden></p><button class="tlacitko hlavni male">Uložit</button><button class="tlacitko vedlejsi male" type="button" data-zavrit>Zavřít</button></div>';
   const h = n => f.querySelector('[name=' + n + ']');
   const sab = h('sablona');
   if (sab) sab.onchange = () => {
@@ -937,10 +939,19 @@ function formularZavazku(x) {
   };
   const klic = x ? 'zv' + x.id : 'zvnovy';
   f.querySelector('[data-zavrit]').onclick = () => { otevrene.delete(klic); vykresli(); };
+  const chyba = t => { const c = f.querySelector('[data-chyba]'); c.textContent = t ? '⚠️ ' + t : ''; c.hidden = !t; };
   f.querySelector('.hlavni').onclick = async ev => {
+    // Kontrola hned v prohlížeči (server odpovídá i desítky sekund)
+    const castka = Number(String(h('castka').value).replace(/\s/g, '').replace(',', '.'));
+    const vada = !h('prijemce').value.trim() ? 'Vyplňte příjemce.' : !qrUcet(h('ucet').value) ? 'Účet zadejte jako 123456789/0710, 19-123456789/0710 nebo IBAN.'
+      : !(castka > 0) ? 'Vyplňte částku (např. 5720 nebo 5720,50).' : !h('splatnost').value ? 'Vyplňte splatnost.' : '';
+    if (vada) { chyba(vada); return; }
+    chyba(''); ev.target.textContent = 'Ukládám…';
     const ok = await volej('ucetni_zavazek', { id: x ? x.id : '', prijemce: h('prijemce').value, ucet: h('ucet').value, castka: h('castka').value, splatnost: h('splatnost').value,
       opakovani: h('opakovani').value, vs: h('vs').value, ss: h('ss').value, ks: h('ks').value, zprava: h('zprava').value, poznamka: h('poznamka').value }, ev.target);
+    ev.target.textContent = 'Uložit';
     if (ok) { otevrene.delete(klic); vykresli(); toast('Závazek uložen'); }
+    else chyba(($('zprava').textContent || 'Uložení se nepovedlo.') + ' Vyplněné údaje zůstaly, zkuste Uložit znovu.');
   };
   return f;
 }
