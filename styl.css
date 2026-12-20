@@ -17,7 +17,7 @@ h2 { font-size: 1.05rem; margin: 18px 0 8px; }
 .male { display: inline-block; width: auto; padding: 8px 12px; margin: 4px 4px 0 0; font-size: .9rem; }
 .tlacitko:disabled { opacity: .5; }
 input[type=file] { display: none; }
-input[type=text], input[type=number], input[type=url], textarea { width: 100%; padding: 10px; border: 1px solid #d0d7de; border-radius: 8px; font: inherit; }
+input[type=text], input[type=number], input[type=url], input[type=email], textarea { width: 100%; padding: 10px; border: 1px solid #d0d7de; border-radius: 8px; font: inherit; }
 textarea { min-height: 52px; }
 .stranky { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 4px; }
 .stranka { position: relative; border: 1px solid #d0d7de; border-radius: 8px; overflow: hidden; aspect-ratio: 3/4; background: #f6f8fa;
