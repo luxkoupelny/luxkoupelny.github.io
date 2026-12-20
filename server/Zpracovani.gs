@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 13:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-20 13:30';
+// VERZE 2026-12-20 15:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-20 15:30';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -266,6 +266,12 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   const roz = pdp ? Object.assign(rozpisDph_([]), { z0: typeof v.castka === 'number' ? v.castka : '' }) : rozpisDph_(v.dph);
   [[DK.ZAKLAD21, roz.z21], [DK.DPH21, roz.d21], [DK.ZAKLAD12, roz.z12], [DK.DPH12, roz.d12], [DK.ZAKLAD0, roz.z0]].forEach(([sl, h]) => nastav(sl, h));
   nastav(DK.UCET, ucetDodavatele_(v.ucet, v.iban));
+  // Účet z faktury s chybným kontrolním součtem nebo neznámou bankou = ověřit (AI mohla špatně přečíst číslice)
+  const ku = kontrolaUctu_(radekData[DK.UCET - 1]);
+  if (ku.chyba || ku.varovani) {
+    radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1], ku.chyba || ku.varovani].filter(Boolean).join('; ');
+    if (!(Number(radekData[DK.ZAVAZNOST - 1]) > 0)) nastav(DK.ZAVAZNOST, 1);
+  }
   // Rozpis DPH musí sedět na celkovou částku (tolerance 1 Kč na zaokrouhlení); jiná sazba než 21/12/0 = ověřit
   if (roz.jina) roz.texty.forEach(t => radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1], t].filter(Boolean).join('; '));
   if (roz.soucet !== null && typeof v.castka === 'number' && Math.abs(roz.soucet - v.castka) > 1) {
@@ -319,6 +325,27 @@ function rozpisDph_(dph) {
 }
 
 /** Účet dodavatele: český tvar [předčíslí-]číslo/kód banky, jinak IBAN (pro QR platbu). */
+/** Kontrola účtu: české číslo modulo 11 (předčíslí i číslo), kód banky podle číselníku ČNB, IBAN modulo 97.
+ *  Vrací { chyba } (účet je určitě špatně), nebo { varovani } (neznámý kód banky), nebo {}. */
+const KODY_BANK_ = '0100 0300 0600 0710 0800 2010 2060 2070 2100 2200 2220 2250 2260 2275 2600 2700 3030 3050 3060 3500 4000 4300 5500 5800 6000 6100 6200 6210 6300 6363 6700 6800 7910 7950 7960 7970 7990 8030 8040 8060 8090 8150 8190 8198 8199 8200 8220 8250 8255 8265 8270 8280 8293 8299 8500'.split(' ');
+function kontrolaUctu_(ucet) {
+  const u = String(ucet || '').replace(/\s/g, '').toUpperCase();
+  if (!u) return {};
+  const m = /^(?:(\d{1,6})-)?(\d{2,10})\/(\d{4})$/.exec(u);
+  const mod11 = (t, vahy) => t.padStart(vahy.length, '0').split('').reduce((s, c, i) => s + Number(c) * vahy[i], 0) % 11 === 0;
+  if (m) {
+    if (m[1] && !mod11(m[1], [10, 5, 8, 4, 2, 1])) return { chyba: 'Předčíslí účtu ' + m[1] + ' nemá platný kontrolní součet – překlep?' };
+    if (!mod11(m[2], [6, 3, 7, 9, 10, 5, 8, 4, 2, 1])) return { chyba: 'Číslo účtu ' + m[2] + ' nemá platný kontrolní součet – překlep?' };
+    if (KODY_BANK_.indexOf(m[3]) < 0) return { varovani: 'Kód banky ' + m[3] + ' není v číselníku ČNB – ověřte.' };
+    return {};
+  }
+  if (/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(u)) {
+    const n = (u.slice(4) + u.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
+    let z = 0; for (let i = 0; i < n.length; i += 7) z = Number(String(z) + n.slice(i, i + 7)) % 97;
+    return z === 1 ? {} : { chyba: 'IBAN ' + u + ' nemá platný kontrolní součet – překlep?' };
+  }
+  return { chyba: 'Účet zadejte jako 123456789/0800, 19-123456789/0710 nebo IBAN.' };
+}
 function ucetDodavatele_(ucet, iban) {
   const u = String(ucet || '').replace(/\s/g, '');
   const m = /^(?:(\d{1,6})-)?(\d{2,10})\/(\d{4})$/.exec(u);
@@ -881,6 +908,8 @@ function opravDoklad_(p) {
   if (p.ucet !== undefined) {
     const u = ucetDodavatele_(p.ucet, p.ucet);
     if (String(p.ucet).trim() && !u) throw new Error('Účet zadejte jako 123456789/0800 nebo IBAN.');
+    const ku = kontrolaUctu_(u);
+    if (ku.chyba) throw new Error(ku.chyba);
     r[DK.UCET - 1] = u;
   }
   if (p.poznamka !== undefined) r[DK.POZN_UCETNI - 1] = String(p.poznamka).slice(0, 500);

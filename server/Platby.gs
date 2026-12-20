@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 14:30 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PLATBY = '2026-12-20 14:30';
+// VERZE 2026-12-20 15:30 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_PLATBY = '2026-12-20 15:30';
 /**
  * LUX Koupelny – Platby.gs   (nový soubor, vkládá se do Apps Scriptu vedle Sprava.gs, Prijem.gs, Zpracovani.gs)
  * ----------------------------------------------------------------------------
@@ -77,6 +77,8 @@ function ulozZavazek_(p) {
   if (!prijemce) throw new Error('Vyplňte příjemce.');
   const ucet = ucetDodavatele_(p.ucet, p.ucet);
   if (!ucet) throw new Error('Účet zadejte jako 123456789/0800, 19-123456789/0710 nebo IBAN.');
+  const ku = kontrolaUctu_(ucet);
+  if (ku.chyba) throw new Error(ku.chyba);
   const castka = Number(String(p.castka || '').replace(/\s/g, '').replace(',', '.'));
   if (!(castka > 0)) throw new Error('Vyplňte částku.');
   const splatnost = datumZTextu_(p.splatnost);
