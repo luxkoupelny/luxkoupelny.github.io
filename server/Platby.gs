@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 13:15 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PLATBY = '2026-12-20 13:15';
+// VERZE 2026-12-20 13:30 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_PLATBY = '2026-12-20 13:30';
 /**
  * LUX Koupelny – Platby.gs   (nový soubor, vkládá se do Apps Scriptu vedle Sprava.gs, Prijem.gs, Zpracovani.gs)
  * ----------------------------------------------------------------------------
@@ -240,7 +240,8 @@ function osloveniKlienta_() {
 }
 function stavKlienta_() {
   const props = PropertiesService.getScriptProperties();
-  return { odkaz: odkazKlienta_(), email: props.getProperty('KLIENT_EMAIL') || '', posledni: props.getProperty('KLIENT_POSLEDNI') || '', osloveni: props.getProperty('KLIENT_OSLOVENI') || '' };
+  return { odkaz: odkazKlienta_(), email: props.getProperty('KLIENT_EMAIL') || '', posledni: props.getProperty('KLIENT_POSLEDNI') || '', osloveni: props.getProperty('KLIENT_OSLOVENI') || '',
+    podpisPlatby: podpis_('PODPIS_PLATBY', 'Víťa'), podpisDoklady: podpis_('PODPIS_DOKLADY', 'Dalibor') };
 }
 
 /** Správa: akce sprava_klient_* (uložit e-mail, poslat odkaz, poslat přehled hned, nový odkaz). */
@@ -253,6 +254,7 @@ function spravaKlient_(p) {
       if (e) props.setProperty('KLIENT_EMAIL', e); else props.deleteProperty('KLIENT_EMAIL');
       const osl = String(p.osloveni || '').replace(/\s+/g, ' ').trim().slice(0, 40);
       if (osl) props.setProperty('KLIENT_OSLOVENI', osl); else props.deleteProperty('KLIENT_OSLOVENI');
+      ['PODPIS_PLATBY', 'PODPIS_DOKLADY'].forEach(k => { const v = String(p[k] || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (v) props.setProperty(k, v); else props.deleteProperty(k); });
       zalozCasovacPlateb_();
       return { hlaska: e ? 'Uloženo. Přehled plateb bude chodit každé pondělí ráno a 3 dny před splatností.' : 'E-mail smazán, přehled nebude chodit.' };
     }
@@ -341,8 +343,8 @@ function platbyEmail(vynutit) {
     (odkaz ? '<p style="margin:0 0 12px"><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít přehled plateb</a></p>' : '') +
     '<table style="border-collapse:collapse;width:100%">' + radky + '</table>' +
     '<p style="font-size:13px;color:#5a6672">QR kódy máš i v příloze: v iPhonu je uložíš do Fotek a v bankovní aplikaci zvolíš QR platbu z obrázku. Před odesláním platby si údaje zkontroluj. ' +
-    'Po zaplacení klepni v přehledu plateb na „Zaplaceno“ a platba se Ti přestane nabízet.</p><p>Díky<br>Vít</p></div>';
-  const text = ahoj + ',\nk zaplacení máš:\n' + platby.map(pl => '- ' + pl.prijemce + ', ' + kcText_(pl.castka) + ', splatnost ' + dtText_(pl.splatnost) + ', účet ' + pl.ucet + (pl.vs ? ', VS ' + pl.vs : '')).join('\n') + (odkaz ? '\n\nPřehled: ' + odkaz : '');
+    'Po zaplacení klepni v přehledu plateb na „Zaplaceno“ a platba se Ti přestane nabízet.</p><p>Díky<br>' + escH_(podpis_('PODPIS_PLATBY', 'Víťa')) + '</p></div>';
+  const text = ahoj + ',\nk zaplacení máš:\n' + platby.map(pl => '- ' + pl.prijemce + ', ' + kcText_(pl.castka) + ', splatnost ' + dtText_(pl.splatnost) + ', účet ' + pl.ucet + (pl.vs ? ', VS ' + pl.vs : '')).join('\n') + (odkaz ? '\n\nPřehled: ' + odkaz : '') + '\n\nDíky\n' + podpis_('PODPIS_PLATBY', 'Víťa');
   MailApp.sendEmail({ to: email, subject: 'K zaplacení: ' + platby.length + ' ' + (po.length ? '(po splatnosti ' + po.length + ') ' : '') + '– ' + kcText_(soucet),
     body: text, htmlBody: html, inlineImages: obrazky, attachments: prilohy, name: 'LUX Koupelny' });
   props.setProperty('KLIENT_POSLEDNI', Utilities.formatDate(ted, tz, 'd.M.yyyy H:mm') + ' (' + platby.length + ')');
@@ -359,9 +361,9 @@ function poslatOdkazKlientovi_(email) {
     '<p><b>Jak zaplatit:</b> u platby klepni na <b>Uložit QR do Fotek</b>, v bankovní aplikaci zvol QR platbu a načti obrázek z Fotek. Nebo si údaje zkopíruj tlačítky Kopírovat.</p>' +
     '<p>Po zaplacení klepni u platby na <b>Zaplaceno</b> a přestane se Ti nabízet.</p>' +
     '<p>Každé pondělí ráno a 3 dny před splatností Ti přijde e-mail s přehledem.</p>' +
-    '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>Vít</p></div>';
+    '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>' + escH_(podpis_('PODPIS_PLATBY', 'Víťa')) + '</p></div>';
   MailApp.sendEmail({ to: email, subject: 'Tvoje platby k úhradě', htmlBody: html,
-    body: osloveniKlienta_() + ',\npřipravil jsem Ti přehled plateb k úhradě: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.', name: 'LUX Koupelny' });
+    body: osloveniKlienta_() + ',\npřipravil jsem Ti přehled plateb k úhradě: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.\n\nDíky\n' + podpis_('PODPIS_PLATBY', 'Víťa'), name: 'LUX Koupelny' });
 }
 
 // ============================================================================

@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 11:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-20 11:30';
+// VERZE 2026-12-20 13:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-20 13:30';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -963,10 +963,11 @@ function odeslatOznameni_() {
     const hist = s.historie.filter(i => data[i][DK.OZNAMENO - 1] instanceof Date && data[i][DK.OZNAMENO - 1].getTime() > pulRoku)
       .sort((a, b) => data[b][DK.OZNAMENO - 1] - data[a][DK.OZNAMENO - 1]).slice(0, 50);
     const html = '<div style="font-family:Arial,sans-serif;color:#13253d">' +
-      '<p>Dobrý den,</p><p>účetní organizace <b>schválila k proplacení</b> tyto doklady:</p>' +
+      '<p>Ahoj,</p><p><b>schválil jsem k proplacení</b> tyto doklady:</p>' +
       tabulka(s.nove, false) + '<p><b>Celkem schváleno k proplacení: ' + kc(soucet) + '</b></p>' +
       (hist.length ? '<h3 style="margin-top:28px">Dříve schválené doklady (posledních 6 měsíců)</h3>' + tabulka(hist, true) : '') +
-      '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX. Na tento e-mail neodpovídejte, s dotazy se obraťte e-mailem na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
+      '<p>Díky<br>' + esc(podpis_('PODPIS_DOKLADY', 'Dalibor')) + '</p>' +
+      '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX. Na tento e-mail neodpovídej, s dotazy napiš na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
     MailApp.sendEmail({ to: email, subject: 'Schváleno k proplacení (' + s.nove.length + ', ' + kc(soucet) + ')',
       htmlBody: html, name: 'LUX Koupelny' });
     s.nove.forEach(i => dk.getRange(i + 2, DK.OZNAMENO).setValue(ted));
@@ -1213,11 +1214,12 @@ function vratitDoklad_(p) {
     if (f.getSize() < 20 * 1024 * 1024) prilohy.push(f.getBlob());
   } catch (e) { /* bez přílohy */ }
   const kdy = r[DK.PRIJATO - 1] instanceof Date ? Utilities.formatDate(r[DK.PRIJATO - 1], tz, 'd. M. yyyy H:mm') : '';
-  const html = '<div style="font-family:Arial,sans-serif;color:#13253d"><p>Dobrý den,</p>' +
-    '<p>účetní organizace vám <b>vrací doklad ' + esc(r[DK.DOKLAD - 1]) + '</b>' + (kdy ? ' (odeslaný ' + kdy + ')' : '') + ' ke kontrole.</p>' +
+  const html = '<div style="font-family:Arial,sans-serif;color:#13253d"><p>Ahoj,</p>' +
+    '<p><b>vracím Ti doklad ' + esc(r[DK.DOKLAD - 1]) + '</b>' + (kdy ? ' (odeslaný ' + kdy + ')' : '') + ' ke kontrole.</p>' +
     '<p style="background:#fde9c8;padding:10px;border-radius:6px"><b>Důvod:</b> ' + esc(duvod) + '</p>' +
     (r[DK.DODAVATEL - 1] || typeof r[DK.CASTKA - 1] === 'number' ? '<p>' + esc(r[DK.DODAVATEL - 1]) + (typeof r[DK.CASTKA - 1] === 'number' ? ' · ' + r[DK.CASTKA - 1] + ' Kč' : '') + '</p>' : '') +
-    '<p>' + (prilohy.length ? 'Doklad je v příloze. ' : '') + 'Prosím pošlete ho znovu (čitelně) přes aplikaci Doklady LUX, nebo napište na <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p>' +
+    '<p>' + (prilohy.length ? 'Doklad je v příloze. ' : '') + 'Prosím pošli ho znovu (čitelně) přes aplikaci Doklady LUX, nebo napiš na <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p>' +
+    '<p>Díky<br>' + esc(podpis_('PODPIS_DOKLADY', 'Dalibor')) + '</p>' +
     '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX.</p></div>';
   MailApp.sendEmail({ to: email, subject: 'Vrácený doklad ' + r[DK.DOKLAD - 1] + ' – ' + duvod.slice(0, 60), htmlBody: html,
     name: 'LUX Koupelny', attachments: prilohy });
