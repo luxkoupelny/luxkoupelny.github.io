@@ -101,7 +101,7 @@ async function volej(akce, extra, tlacitko) {
 }
 
 function vykresli() {
-  $('nadpis').textContent = data.osloveni ? 'Ahoj ' + data.osloveni + ' 👋' : 'K zaplacení';
+  $('nadpis').textContent = 'Ahoj Koljo 👋';
   const f = n => String(n).padStart(2, '0'), d = new Date();
   const dnes = d.getFullYear() + '-' + f(d.getMonth() + 1) + '-' + f(d.getDate());
   const za7 = new Date(d.getTime() + 7 * 864e5), d7 = za7.getFullYear() + '-' + f(za7.getMonth() + 1) + '-' + f(za7.getDate());
