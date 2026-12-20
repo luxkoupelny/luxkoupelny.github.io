@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="K zaplacení">
-  <link rel="apple-touch-icon" href="ikona-180.png">
+  <link rel="apple-touch-icon" href="ikona-platby-180.png">
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="styl.css">
   <title>K zaplacení – LUX Koupelny</title>
@@ -79,6 +79,7 @@ if (!p.s || !p.t) {
   $('aplikace').hidden = false;
   const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&t=' + p.t;
   if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);
+  pripojManifest('platby.webmanifest');
   navodPlocha($('plocha'), odkaz, 'lux-platby-plocha-skryt', true);
   try { data = JSON.parse(localStorage.getItem('lux-platby-data')); if (data) vykresli(); } catch (e) { data = null; }
   volej('klient_platby');
