@@ -14,7 +14,9 @@
   <style>
     .karta { max-width: 640px; padding-left: 12px; padding-right: 12px; }
     h1 { margin: 6px 4px 2px; font-size: 1.25rem; }
-    .souhrn { margin: 0 4px 6px; color: var(--seda); font-size: .9rem; }
+    .uvod { margin: 2px 4px 2px; font-size: 1rem; line-height: 1.45; }
+    .uvod .po { color: #b3261e; font-weight: 600; }
+    .souhrn { margin: 0 4px 6px; color: var(--seda); font-size: .8rem; }
     .sk { margin: 16px 4px 6px; font-weight: 700; color: var(--seda); font-size: .85rem; border-bottom: 2px solid #e3d3ad; padding-bottom: 3px; }
     .pl { background: #fff; border: 1px solid #d5dbe2; border-left: 5px solid #ba9344; border-radius: 14px; padding: 12px 14px; margin: 14px 0; box-shadow: 0 2px 6px rgba(19,37,61,.08); }
     .pl.g0 { background: #fdf0ef; border-color: #f2b8b5; border-left-color: #d93025; }
@@ -23,7 +25,7 @@
     .pl.g0.otevrena { border-color: #d93025; } .pl.g1.otevrena { border-color: #e8890c; } .pl.g2.otevrena { border-color: #2e8b47; }
     .pl .qr svg, .pl .udaje { background: #fff; }
     .pl.otevrena { border-width: 2px; border-left-width: 6px; box-shadow: 0 4px 14px rgba(19,37,61,.18); }
-    .pl.chybna { border-left-color: #b3261e; background: #fff8f7; }
+    .pl.chybna { background: #f4f5f7; border: 2px dashed #b3261e; border-left: 6px solid #b3261e; }
     .varovani { background: #fdecea; color: #8c1d18; border: 1px solid #f2b8b5; border-radius: 10px; padding: 9px 11px; margin: 10px 0 2px; font-size: .88rem; }
     .pl .r { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
     .pl .kdo { font-weight: 700; font-size: 1rem; }
@@ -59,6 +61,7 @@
       <h1 id="nadpis">K zaplacení</h1>
       <button class="tlacitko vedlejsi male" id="obnovit">↻ Obnovit</button>
     </div>
+    <p class="uvod" id="uvod"></p>
     <p class="souhrn" id="souhrn"></p>
     <div id="zprava"></div>
     <div id="seznam"></div>
@@ -123,9 +126,13 @@ function vykresli() {
   const platby = (data.platby || []).slice().sort((a, b) => skupina(a) - skupina(b) || String(a.splatnost).localeCompare(String(b.splatnost)));
   const czk = platby.filter(x => x.mena === 'CZK').reduce((s, x) => s + x.castka, 0);
   const po = platby.filter(x => skupina(x) === 0).length;
-  $('souhrn').textContent = platby.length ? platby.length + ' ' + (platby.length === 1 ? 'platba' : platby.length < 5 ? 'platby' : 'plateb') + ' · ' + kc(czk) + (po ? ' · po splatnosti ' + po : '') + (data.aktualizovano ? ' · stav ' + data.aktualizovano : '') : '';
+  const n = platby.length, slovo = n === 1 ? 'platba' : n < 5 ? 'platby' : 'plateb';
+  $('uvod').innerHTML = !n ? 'Teď nemáš nic k zaplacení 👍'
+    : (n === 1 ? 'Tady je platba, která čeká na úhradu.' : 'Tady jsou platby, které čekají na úhradu.') + ' Celkem ' + n + ' ' + slovo + ' za <b>' + kc(czk) + '</b>.' +
+      (po ? ' <span class="po">' + (po === 1 ? 'Jedna je' : po + (po < 5 ? ' jsou' : ' je')) + ' už po splatnosti.</span>' : '');
+  $('souhrn').textContent = data.aktualizovano ? 'stav k ' + data.aktualizovano : '';
   const s = $('seznam'); s.innerHTML = '';
-  if (!platby.length) { s.innerHTML = '<p class="rada" style="margin:12px 4px">Teď nic k zaplacení nemáš. 👍</p>'; return; }
+  if (!platby.length) return;
   if (!platby.some(pl => klicPlatby(pl) === otevrena)) otevrena = platby.length === 1 ? klicPlatby(platby[0]) : '';
   let sk = -1;
   platby.forEach(pl => {
