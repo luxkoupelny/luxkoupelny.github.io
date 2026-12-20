@@ -207,9 +207,9 @@ if (!p.s || !p.a) {
   $('prihlaseni').insertAdjacentElement('afterend', $('zprava'));
 } else {
   $('sprava').hidden = false;
-  pripojManifest('sprava.webmanifest');
   const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&a=' + p.a;
   if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);
+  pripojManifest('sprava.webmanifest', odkaz);
   navodPlocha($('plocha'), odkaz, 'lux-sprava-plocha-skryt');
   try { data = JSON.parse(localStorage.getItem('lux-sprava-data')); } catch (e) { data = null; }
   if (data) vykresli();
