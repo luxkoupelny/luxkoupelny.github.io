@@ -484,7 +484,7 @@ function radekDokladu(d, bezCasu) {
       (zpracovano && z.popis ? ' · ' + esc(z.popis) : '') + (d.stran > 1 ? ' · ' + d.stran + ' str.' : '') + '</span></div>' +
     '<div class="r2">' + [zpracovano && z.datum ? 'ze dne ' + dt(z.datum) : '', zpracovano && z.splatnost && !naMiste(z.druh) ? 'splatnost ' + dt(z.splatnost) : '',
       zpracovano && z.cislo ? 'č. ' + esc(z.cislo) : '', zpracovano && z.vs && z.vs !== z.cislo ? 'VS ' + esc(z.vs) : '', zpracovano && z.ico ? 'IČO ' + esc(z.ico) : '',
-      zpracovano && z.uhrada ? esc(z.uhrada) : '', zpracovano ? infoPdp(z) : '', jednotka() ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>',
+      zpracovano && z.uhrada ? esc(z.uhrada) : '', zpracovano ? infoPdp(z) : '', jednotka() || jednaJednotka ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>',
       d.posila ? '👤 <span title="' + esc(d.posila) + '">' + esc(zkOsoba(d.posila, d.kdo)) + '</span>' : ''].filter(Boolean).join(' · ') + '</div>' +
     (d.pozn ? '<div class="r2">💬 ' + esc(d.pozn) + '</div>' : '') +
     (z && z.upozorneni && !zauctovano ? (z.zavaznost ? '<div class="up">⚠️ ' : '<div class="r2">ℹ️ ') + esc(z.upozorneni) + '</div>' : '') +
@@ -633,7 +633,9 @@ function vykresliJednotku() {
   // Jen organizace (školy, firmy), ne lidé – staré záznamy ze dřívější verze (člověk místo organizace) se nenabízejí
   const org = (data.organizace || []).filter(o => !jeClovek(o));
   const jmena = org.map(o => o.jmeno).sort((a, b) => a.localeCompare(b, 'cs'));
-  $('jednotkaBox').hidden = false;
+  // Jen jedna jednotka (LUX): přepínač nemá smysl, schová se
+  jednaJednotka = jmena.length <= 1;
+  $('jednotkaBox').hidden = jednaJednotka;
   const platny = jmena.indexOf(vybrany) >= 0 ? vybrany : '';
   sel.classList.toggle('vybrana', !!platny);
   sel.innerHTML = '<option value="">Všechny</option>' + jmena.map(j => '<option' + (j === platny ? ' selected' : '') + '>' + esc(j) + '</option>').join('');
@@ -645,6 +647,7 @@ function jeClovek(o) {
   return !(o.osoby || []).length && /^\S+ \S+$/.test(o.jmeno) && !/^IČO /.test(o.jmeno) && !/škol|firma|s\.r\.o|a\.s\.|obec|město|spol|^(ZŠ|MŠ|SŠ|ZUŠ|ŠJ|DDM|ŠD)\s/i.test(o.jmeno) &&
     !(o.nazev && o.nazev.toLowerCase() !== o.jmeno.toLowerCase() && /škol|organizace|s\.r\.o|a\.s\.|spol|obec|město|ústav|družstvo/i.test(o.nazev));
 }
+let jednaJednotka = false;
 const jednotka = () => $('kdo').value;
 /** Zkratky, které si účetní nastaví v Odesílatelích (jinak plný název / jméno). */
 function zkOrg(jmeno) { const z = data.zkratky, o = (data.organizace || []).find(x => x.jmeno === jmeno); return (z && o && z.o[o.k]) || jmeno; }
@@ -682,7 +685,7 @@ function vykresliMesice() {
     rady.map(x => '<tr><td>' + nm(x.obd) + '</td><td class="n">' + x.pocet + '</td><td class="n">' + kc(x.hotovost) + '</td><td class="n">' + kc(x.karta) + '</td><td class="n">' + kc(x.faktura) + '</td><td class="n">' + kc(x.predpis) +
       '</td><td class="n">' + kc(x.jine) + '</td><td class="n"><b>' + kc(x.celkem) + '</b></td><td class="n">' + (x.kKontrole || '') + '</td><td class="n">' + (x.problemu || '') + '</td></tr>').join('') + '</table>'
     : '<p class="rada">Zatím žádné zpracované doklady' + (kdo ? ' této účetní jednotky' : '') + '.</p>') +
-    (!kdo && od.length ? '<h2>Podle účetních jednotek</h2><table class="t"><tr><th>' + sl + '</th><th>Účetní jednotka</th><th class="n">Dokladů</th><th class="n">Celkem</th><th class="n">Hotovost</th><th class="n">Kartou</th><th class="n">Schváleno</th><th class="n">Oznámeno</th></tr>' +
+    (!kdo && !jednaJednotka && od.length ? '<h2>Podle účetních jednotek</h2><table class="t"><tr><th>' + sl + '</th><th>Účetní jednotka</th><th class="n">Dokladů</th><th class="n">Celkem</th><th class="n">Hotovost</th><th class="n">Kartou</th><th class="n">Schváleno</th><th class="n">Oznámeno</th></tr>' +
       od.map(x => '<tr><td>' + nm(x.obd) + '</td><td>' + esc(x.kdo) + '</td><td class="n">' + x.pocet + '</td><td class="n">' + kc(x.celkem) + '</td><td class="n">' + kc(x.hotovost) + '</td><td class="n">' + kc(x.karta) +
         '</td><td class="n">' + kc(x.schvaleno) + '</td><td class="n">' + kc(x.oznameno) + '</td></tr>').join('') + '</table>' : '');
 }
@@ -817,7 +820,7 @@ function radekPlatby(d, po) {
     '<span class="n">' + esc(d.doklad) + '</span>' + '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh]) + '</span>' + stitekPdp(z) +
     '<span class="k"><b>' + esc(z.dodavatel || 'Neznámý dodavatel') + '</b>' + (z.popis ? ' · ' + esc(z.popis) : '') + '</span></div>' +
     '<div class="r2">' + [z.cislo ? 'č. ' + esc(z.cislo) : '', z.vs ? 'VS ' + esc(z.vs) : '', z.ucet ? 'účet ' + esc(z.ucet) : '', infoPdp(z),
-      jednotka() ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>', z.zauctovano ? '📗 zaúčtováno' : ''].filter(Boolean).join(' · ') + '</div>' +
+      jednotka() || jednaJednotka ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>', z.zauctovano ? '📗 zaúčtováno' : ''].filter(Boolean).join(' · ') + '</div>' +
     (chybi ? '<div class="up">⚠️ Chybí účet dodavatele – QR nejde vytvořit, doplňte přes ✎ Opravit údaje</div>' : '') +
     (potvrzeno ? '<div class="r2" style="color:#1a5e2b">👤 Klient potvrdil úhradu ' + dt(potvrzeno) + ' (čeká na výpis z banky) <button class="jemne" data-a="nepotvrzeno">Zrušit potvrzení</button></div>' : '') +
     '</div><div class="prava"><span class="kc">' + castka + '</span>' +
