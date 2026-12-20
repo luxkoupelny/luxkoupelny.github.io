@@ -12,7 +12,15 @@
   <link rel="stylesheet" href="styl.css">
   <title>Správa LUX</title>
 <style>
-  .nulovani { border: 1px solid #f0b4ae; background: #fff6f5; border-radius: 10px; padding: 10px 12px; }
+  .blok { border: 1px solid #e3e6ea; background: #fff; border-radius: 12px; padding: 4px 16px 14px; margin: 14px 0; box-shadow: 0 1px 2px rgba(19,37,61,.04); }
+  .blok > h2 { margin-top: 12px; }
+  .blok.osoba { border-left: 4px solid #ba9344; background: #fffdf8; }
+  .blok.nulovani { border-color: #f0b4ae; background: #fff6f5; }
+  .pole { display: block; font-size: .82rem; color: #5a6672; margin: 6px 0; }
+  .pole input { margin-top: 3px; }
+  .pole .vedle { display: flex; gap: 8px; }
+  .pole2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  @media (max-width: 520px) { .pole2 { grid-template-columns: 1fr; } }
   .zaskrt { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
   .zaskrt input { width: auto; margin: 0; }
   .tlacitko.cervene { background: #c0392b; color: #fff; }
@@ -87,56 +95,70 @@
     </div>
 
     <div id="z-nastaveni" hidden>
+      <section class="blok">
       <h2>Složka pro doklady</h2>
       <p class="kdo" id="slozkaTed"></p>
       <input type="url" id="novaSlozka" placeholder="Odkaz na jinou složku z Google Disku">
       <button class="tlacitko vedlejsi" id="zmenitSlozku">Změnit složku</button>
       <p class="rada">Odkaz na složku pošle majitel Disku (pravé tlačítko na složce → Sdílet → Kopírovat odkaz). Složka musí být na jeho Disku. Vy ji otevřít nemusíte, nové doklady pak půjdou tam a dosavadní zůstanou, kde jsou.</p>
+      </section>
+      <section class="blok">
       <h2>Rozpoznávání dokladů (AI Gemini)</h2>
       <p class="kdo" id="aiStav"></p>
       <input type="text" id="aiKlic" placeholder="Klíč Gemini API (AIza…)" autocomplete="off">
       <button class="tlacitko vedlejsi" id="aiUlozit">Uložit klíč a zapnout</button>
       <button class="tlacitko vedlejsi male" id="aiZnovu" hidden>Zkusit znovu doklady s chybou</button>
       <p class="rada">Klíč zdarma: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> → přihlásit se Google účtem → <b>Create API key</b> → zkopírovat. Bezplatná úroveň má denní limit; co se nestihne, zpracuje se automaticky další den.</p>
-      <h2>Odkaz pro účetní organizaci</h2>
-      <p class="rada">Aplikace pro účetní organizaci (notebook i telefon): přehled dokladů, kontrola hotovosti, oprava údajů, měsíční součty.</p>
-      <button class="tlacitko zlate" id="ucetniPoslat">📤 Poslat odkaz účetní organizaci</button>
+      </section>
+      <section class="blok osoba">
+      <h2>Zpracování dokladů – <span data-jmeno="doklady">Dalibor</span></h2>
+      <p class="rada" style="margin-top:0">Aplikace <b>Doklady účetní</b> (notebook i telefon): kontrola a oprava dokladů, schvalování k proplacení, vracení odesílatelům, platby, export do POHODY. Jeho jménem se podepisují e-maily odesílatelům (odkaz, schválení, vrácení dokladu).</p>
+      <label class="pole">Jméno (podpis e-mailů o dokladech)
+        <span class="vedle"><input type="text" id="podpisDoklady" placeholder="Dalibor" autocomplete="off"><button class="tlacitko vedlejsi male" id="dokladyUlozit" style="margin:0">Uložit</button></span></label>
+      <button class="tlacitko zlate" id="ucetniPoslat">📤 Poslat odkaz <span data-komu="doklady">Daliborovi</span></button>
       <button class="tlacitko vedlejsi male" id="ucetniKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="ucetniNovy">Nový odkaz (starý přestane fungovat)</button>
-      <h2>Platby pro klienta (K zaplacení)</h2>
-      <p class="rada" style="margin-top:0">Klient má vlastní odkaz na stránku s platbami (schválené faktury a ručně přidané závazky, QR kód, uložení QR do Fotek, kopírování údajů). Na e-mail mu chodí přehled každé pondělí ráno a 3 dny před splatností. Texty pro klienta jsou v tykání, s oslovením „Ahoj …“. E-maily o platbách podepisuje první jméno, e-maily odesílatelům o dokladech (odkaz, schválení, vrácení) druhé. Uloží se tlačítkem Uložit vedle e-mailu.</p>
-      <div style="display:flex;gap:8px">
-        <input type="email" id="klientEmail" placeholder="E-mail klienta" autocomplete="off">
-        <input type="text" id="klientOsloveni" placeholder="Oslovení (Koljo)" autocomplete="off" style="max-width:170px" title="Oslovení v 5. pádě: „Ahoj Koljo“. Klientovi se tyká.">
-        <button class="tlacitko vedlejsi male" id="klientUlozit" style="margin:0">Uložit</button>
+      </section>
+      <section class="blok osoba">
+      <h2>Platby k úhradě – <span data-jmeno="klient">klient</span></h2>
+      <p class="rada" style="margin-top:0">Vlastní odkaz na stránku <b>K zaplacení</b>: schválené faktury a ručně přidané závazky s QR kódem, uložení QR do Fotek, kopírování údajů, potvrzení Zaplaceno. Přehled chodí e-mailem každé pondělí ráno a 3 dny před splatností. Texty jsou v tykání.</p>
+      <div class="pole2">
+        <label class="pole">Jméno<input type="text" id="klientJmeno" placeholder="Kolja" autocomplete="off"></label>
+        <label class="pole">Oslovení („Ahoj …“)<input type="text" id="klientOsloveni" placeholder="Koljo" autocomplete="off"></label>
+        <label class="pole">E-mail<input type="email" id="klientEmail" placeholder="E-mail" autocomplete="off"></label>
+        <label class="pole">Podpis e-mailů o platbách<input type="text" id="podpisPlatby" placeholder="Víťa" autocomplete="off"></label>
       </div>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <label style="flex:1;font-size:.85rem">Podpis e-mailů o platbách<input type="text" id="podpisPlatby" placeholder="Víťa" autocomplete="off"></label>
-        <label style="flex:1;font-size:.85rem">Podpis e-mailů o dokladech<input type="text" id="podpisDoklady" placeholder="Dalibor" autocomplete="off"></label>
-      </div>
+      <button class="tlacitko vedlejsi male" id="klientUlozit">Uložit</button>
       <p class="kdo" id="klientStav"></p>
-      <button class="tlacitko zlate" id="klientPoslat">📤 Poslat klientovi odkaz s návodem</button>
+      <button class="tlacitko zlate" id="klientPoslat">📤 Poslat odkaz <span data-komu="klient">klientovi</span></button>
       <button class="tlacitko vedlejsi male" id="klientPrehled">Poslat přehled plateb hned</button>
       <button class="tlacitko vedlejsi male" id="klientKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="klientNovy">Nový odkaz (starý přestane fungovat)</button>
+      </section>
+      <section class="blok">
       <h2>Max. velikost jednoho souboru (MB)</h2>
       <div style="display:flex;gap:8px">
         <input type="number" id="maxMb" min="1" max="200">
         <button class="tlacitko vedlejsi male" id="ulozitMax" style="margin:0">Uložit</button>
       </div>
+      </section>
+      <section class="blok nulovani">
       <h2>Vynulovat pro ostrý provoz</h2>
-      <div class="nulovani">
-        <p class="rada" style="margin-top:0">Smaže <b>všechny doklady</b> (soubory na Disku jdou do koše, kde zůstanou 30 dní) a přehledy, odeslané e-maily i čísla dokladů (další bude D00001). Klíč Gemini, odkaz účetní organizace a složka zůstanou.</p>
+        <p class="rada" style="margin-top:0">Smaže <b>všechny doklady</b> (soubory na Disku jdou do koše, kde zůstanou 30 dní) a přehledy, odeslané e-maily i čísla dokladů (další bude D00001). Klíč Gemini, odkazy a složka zůstanou.</p>
         <label class="zaskrt"><input type="checkbox" id="nulovatOrg"> Smazat i organizace a odesílatele (jejich odkazy přestanou fungovat)</label>
         <div style="display:flex;gap:8px;margin-top:8px">
           <input type="text" id="nulovatPotvrzeni" placeholder="Pro potvrzení napište VYNULOVAT" autocomplete="off">
           <button class="tlacitko cervene male" id="nulovat" style="margin:0" disabled>Vynulovat</button>
         </div>
-      </div>
+      </section>
+      <section class="blok">
       <h2>Verze serveru</h2>
       <p class="rada" id="verzeServeru" style="margin-top:0"></p>
+      </section>
+      <section class="blok">
       <h2>Jiná instalace</h2>
       <a class="tlacitko vedlejsi" href="sprava.html?prihlasit=1">Přihlásit se k jiné instalaci (adresa /exec + kód)</a>
+      </section>
     </div>
 
     <div id="zprava"></div>
@@ -150,7 +172,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tato Správa počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, Správa nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-20 13:30', prijem: '2026-12-20 12:30', zpracovani: '2026-12-20 13:30', platby: '2026-12-20 13:30' };
+const SERVER_VERZE = { sprava: '2026-12-20 13:30', prijem: '2026-12-20 12:30', zpracovani: '2026-12-20 13:30', platby: '2026-12-20 13:45' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -247,12 +269,13 @@ if (!p.s || !p.a) {
   $('ulozitMax').onclick = async ev => { if (await volej('sprava_max', { mb: $('maxMb').value }, ev.target)) toast('Uloženo'); };
   $('ucetniPoslat').onclick = async () => {
     if (!data || !data.ucetni) return;
-    const text = 'Dobrý den, zde je odkaz na přehled přijatých dokladů. Otevřete ho v počítači i v telefonu a nainstalujte si ho jako aplikaci: ' + data.ucetni;
+    const text = 'Ahoj, tady je odkaz na aplikaci Doklady účetní (kontrola a zpracování dokladů). Otevři ho v počítači i v telefonu a nainstaluj si ho jako aplikaci: ' + data.ucetni;
     await posli(text, 'Přehled dokladů', '');
   };
   $('ucetniKopirovat').onclick = ev => data && kopiruj(data.ucetni, ev.target);
   const hlaska = ok => { if (ok && data.hlaska) { toast(data.hlaska); zprava('ok', data.hlaska); } };
-  $('klientUlozit').onclick = ev => volej('sprava_klient_email', { email: $('klientEmail').value, osloveni: $('klientOsloveni').value, PODPIS_PLATBY: $('podpisPlatby').value, PODPIS_DOKLADY: $('podpisDoklady').value }, ev.target).then(hlaska);
+  $('klientUlozit').onclick = ev => volej('sprava_klient_email', { email: $('klientEmail').value, jmeno: $('klientJmeno').value, osloveni: $('klientOsloveni').value, PODPIS_PLATBY: $('podpisPlatby').value }, ev.target).then(hlaska);
+  $('dokladyUlozit').onclick = ev => volej('sprava_klient_podpis', { PODPIS_DOKLADY: $('podpisDoklady').value }, ev.target).then(hlaska);
   $('klientPoslat').onclick = ev => volej('sprava_klient_odkaz', {}, ev.target).then(hlaska);
   $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaska);
   $('klientKopirovat').onclick = ev => data && data.klient && kopiruj(data.klient.odkaz, ev.target);
@@ -323,6 +346,11 @@ function vykresli() {
   if (kl) {
     if (document.activeElement !== $('klientEmail')) $('klientEmail').value = kl.email || '';
     if (document.activeElement !== $('klientOsloveni')) $('klientOsloveni').value = kl.osloveni || '';
+    if (document.activeElement !== $('klientJmeno')) $('klientJmeno').value = kl.jmeno || '';
+    const jm = { doklady: kl.podpisDoklady || 'Dalibor', klient: kl.jmeno || '' };
+    document.querySelectorAll('[data-jmeno]').forEach(el => { el.textContent = jm[el.dataset.jmeno] || 'klient'; });
+    function komu(j) { return /a$/i.test(j) ? j.slice(0, -1) + 'ovi' : /[bcčdďfghjklmnňprřsštťvzž]$/i.test(j) ? j + 'ovi' : j; }   // Dalibor → Daliborovi, Kolja → Koljovi
+    document.querySelectorAll('[data-komu]').forEach(el => { el.textContent = jm[el.dataset.komu] ? komu(jm[el.dataset.komu]) : 'klientovi'; });
     if (document.activeElement !== $('podpisPlatby')) $('podpisPlatby').value = kl.podpisPlatby || 'Víťa';
     if (document.activeElement !== $('podpisDoklady')) $('podpisDoklady').value = kl.podpisDoklady || 'Dalibor';
     $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.osloveni ? ' (Ahoj ' + kl.osloveni + ')' : '') + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail klienta není vyplněný, přehled nechodí.';
