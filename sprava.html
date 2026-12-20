@@ -111,26 +111,19 @@
       <p class="rada">Klíč zdarma: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> → přihlásit se Google účtem → <b>Create API key</b> → zkopírovat. Bezplatná úroveň má denní limit; co se nestihne, zpracuje se automaticky další den.</p>
       </section>
       <section class="blok osoba">
-      <h2>Zpracování dokladů – <span data-jmeno="doklady">Dalibor</span></h2>
-      <p class="rada" style="margin-top:0">Aplikace <b>Doklady účetní</b> (notebook i telefon): kontrola a oprava dokladů, schvalování k proplacení, vracení odesílatelům, platby, export do POHODY. Jeho jménem se podepisují e-maily odesílatelům (odkaz, schválení, vrácení dokladu).</p>
-      <label class="pole">Jméno (podpis e-mailů o dokladech)
-        <span class="vedle"><input type="text" id="podpisDoklady" placeholder="Dalibor" autocomplete="off"><button class="tlacitko vedlejsi male" id="dokladyUlozit" style="margin:0">Uložit</button></span></label>
-      <button class="tlacitko zlate" id="ucetniPoslat">📤 Poslat odkaz <span data-komu="doklady">Daliborovi</span></button>
+      <h2>Zpracování dokladů – Dalibor</h2>
+      <p class="rada" style="margin-top:0">Aplikace <b>Doklady účetní</b>: kontrola a oprava dokladů, schvalování, vracení, platby, export do POHODY. E-maily odesílatelům podepisuje Dalibor.</p>
+      <button class="tlacitko zlate" id="ucetniPoslat">📤 Poslat odkaz Daliborovi</button>
       <button class="tlacitko vedlejsi male" id="ucetniKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="ucetniNovy">Nový odkaz (starý přestane fungovat)</button>
       </section>
       <section class="blok osoba">
-      <h2>Platby k úhradě – <span data-jmeno="klient">klient</span></h2>
-      <p class="rada" style="margin-top:0">Vlastní odkaz na stránku <b>K zaplacení</b>: schválené faktury a ručně přidané závazky s QR kódem, uložení QR do Fotek, kopírování údajů, potvrzení Zaplaceno. Přehled chodí e-mailem každé pondělí ráno a 3 dny před splatností. Texty jsou v tykání.</p>
-      <div class="pole2">
-        <label class="pole">Jméno<input type="text" id="klientJmeno" placeholder="Kolja" autocomplete="off"></label>
-        <label class="pole">Oslovení („Ahoj …“)<input type="text" id="klientOsloveni" placeholder="Koljo" autocomplete="off"></label>
-        <label class="pole">E-mail<input type="email" id="klientEmail" placeholder="E-mail" autocomplete="off"></label>
-        <label class="pole">Podpis e-mailů o platbách<input type="text" id="podpisPlatby" placeholder="Víťa" autocomplete="off"></label>
-      </div>
-      <button class="tlacitko vedlejsi male" id="klientUlozit">Uložit</button>
+      <h2>Platby k úhradě – Kolja</h2>
+      <p class="rada" style="margin-top:0">Stránka <b>K zaplacení</b> s QR kódy. Přehled chodí Koljovi e-mailem každé pondělí ráno a 3 dny před splatností, podepsaný Víťa.</p>
+      <label class="pole">E-mail Kolji
+        <span class="vedle"><input type="email" id="klientEmail" placeholder="E-mail" autocomplete="off"><button class="tlacitko vedlejsi male" id="klientUlozit" style="margin:0">Uložit</button></span></label>
       <p class="kdo" id="klientStav"></p>
-      <button class="tlacitko zlate" id="klientPoslat">📤 Poslat odkaz <span data-komu="klient">klientovi</span></button>
+      <button class="tlacitko zlate" id="klientPoslat">📤 Poslat odkaz Koljovi</button>
       <button class="tlacitko vedlejsi male" id="klientPrehled">Poslat přehled plateb hned</button>
       <button class="tlacitko vedlejsi male" id="klientKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="klientNovy">Nový odkaz (starý přestane fungovat)</button>
@@ -172,7 +165,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tato Správa počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, Správa nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-20 13:30', prijem: '2026-12-20 12:30', zpracovani: '2026-12-20 13:30', platby: '2026-12-20 13:45' };
+const SERVER_VERZE = { sprava: '2026-12-20 13:30', prijem: '2026-12-20 12:30', zpracovani: '2026-12-20 13:30', platby: '2026-12-20 14:30' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -274,8 +267,7 @@ if (!p.s || !p.a) {
   };
   $('ucetniKopirovat').onclick = ev => data && kopiruj(data.ucetni, ev.target);
   const hlaska = ok => { if (ok && data.hlaska) { toast(data.hlaska); zprava('ok', data.hlaska); } };
-  $('klientUlozit').onclick = ev => volej('sprava_klient_email', { email: $('klientEmail').value, jmeno: $('klientJmeno').value, osloveni: $('klientOsloveni').value, PODPIS_PLATBY: $('podpisPlatby').value }, ev.target).then(hlaska);
-  $('dokladyUlozit').onclick = ev => volej('sprava_klient_podpis', { PODPIS_DOKLADY: $('podpisDoklady').value }, ev.target).then(hlaska);
+  $('klientUlozit').onclick = ev => volej('sprava_klient_email', { email: $('klientEmail').value }, ev.target).then(hlaska);
   $('klientPoslat').onclick = ev => volej('sprava_klient_odkaz', {}, ev.target).then(hlaska);
   $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaska);
   $('klientKopirovat').onclick = ev => data && data.klient && kopiruj(data.klient.odkaz, ev.target);
@@ -345,15 +337,7 @@ function vykresli() {
   const kl = data.klient;
   if (kl) {
     if (document.activeElement !== $('klientEmail')) $('klientEmail').value = kl.email || '';
-    if (document.activeElement !== $('klientOsloveni')) $('klientOsloveni').value = kl.osloveni || 'Koljo';
-    if (document.activeElement !== $('klientJmeno')) $('klientJmeno').value = kl.jmeno || 'Kolja';
-    const jm = { doklady: kl.podpisDoklady || 'Dalibor', klient: kl.jmeno || 'Kolja' };
-    document.querySelectorAll('[data-jmeno]').forEach(el => { el.textContent = jm[el.dataset.jmeno] || 'klient'; });
-    function komu(j) { return /a$/i.test(j) ? j.slice(0, -1) + 'ovi' : /[bcčdďfghjklmnňprřsštťvzž]$/i.test(j) ? j + 'ovi' : j; }   // Dalibor → Daliborovi, Kolja → Koljovi
-    document.querySelectorAll('[data-komu]').forEach(el => { el.textContent = jm[el.dataset.komu] ? komu(jm[el.dataset.komu]) : 'klientovi'; });
-    if (document.activeElement !== $('podpisPlatby')) $('podpisPlatby').value = kl.podpisPlatby || 'Víťa';
-    if (document.activeElement !== $('podpisDoklady')) $('podpisDoklady').value = kl.podpisDoklady || 'Dalibor';
-    $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.osloveni ? ' (Ahoj ' + kl.osloveni + ')' : '') + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail klienta není vyplněný, přehled nechodí.';
+    $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail klienta není vyplněný, přehled nechodí.';
   }
   ['klientPoslat', 'klientPrehled'].forEach(id => { $(id).disabled = !(kl && kl.email); });
   $('klientKopirovat').disabled = !(kl && kl.odkaz);
