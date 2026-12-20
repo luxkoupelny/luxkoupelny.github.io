@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 13:30 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PLATBY = '2026-12-20 13:30';
+// VERZE 2026-12-20 13:45 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_PLATBY = '2026-12-20 13:45';
 /**
  * LUX Koupelny – Platby.gs   (nový soubor, vkládá se do Apps Scriptu vedle Sprava.gs, Prijem.gs, Zpracovani.gs)
  * ----------------------------------------------------------------------------
@@ -240,7 +240,7 @@ function osloveniKlienta_() {
 }
 function stavKlienta_() {
   const props = PropertiesService.getScriptProperties();
-  return { odkaz: odkazKlienta_(), email: props.getProperty('KLIENT_EMAIL') || '', posledni: props.getProperty('KLIENT_POSLEDNI') || '', osloveni: props.getProperty('KLIENT_OSLOVENI') || '',
+  return { odkaz: odkazKlienta_(), email: props.getProperty('KLIENT_EMAIL') || '', posledni: props.getProperty('KLIENT_POSLEDNI') || '', osloveni: props.getProperty('KLIENT_OSLOVENI') || '', jmeno: props.getProperty('KLIENT_JMENO') || '',
     podpisPlatby: podpis_('PODPIS_PLATBY', 'Víťa'), podpisDoklady: podpis_('PODPIS_DOKLADY', 'Dalibor') };
 }
 
@@ -254,9 +254,16 @@ function spravaKlient_(p) {
       if (e) props.setProperty('KLIENT_EMAIL', e); else props.deleteProperty('KLIENT_EMAIL');
       const osl = String(p.osloveni || '').replace(/\s+/g, ' ').trim().slice(0, 40);
       if (osl) props.setProperty('KLIENT_OSLOVENI', osl); else props.deleteProperty('KLIENT_OSLOVENI');
-      ['PODPIS_PLATBY', 'PODPIS_DOKLADY'].forEach(k => { const v = String(p[k] || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (v) props.setProperty(k, v); else props.deleteProperty(k); });
+      const jm = String(p.jmeno || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (jm) props.setProperty('KLIENT_JMENO', jm); else props.deleteProperty('KLIENT_JMENO');
+      ['PODPIS_PLATBY'].forEach(k => { const v = String(p[k] || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (v) props.setProperty(k, v); else props.deleteProperty(k); });
       zalozCasovacPlateb_();
       return { hlaska: e ? 'Uloženo. Přehled plateb bude chodit každé pondělí ráno a 3 dny před splatností.' : 'E-mail smazán, přehled nebude chodit.' };
+    }
+    case 'sprava_klient_podpis': {
+      const v = String(p.PODPIS_DOKLADY || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (v) props.setProperty('PODPIS_DOKLADY', v); else props.deleteProperty('PODPIS_DOKLADY');
+      return { hlaska: 'Uloženo. E-maily o dokladech podepisuje ' + (v || 'Dalibor') + '.' };
     }
     case 'sprava_klient_odkaz': {
       const email = props.getProperty('KLIENT_EMAIL');

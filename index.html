@@ -18,7 +18,7 @@
 
   <div id="bezOdkazu" hidden>
     <h1>Chybí osobní odkaz</h1>
-    <p>Otevřete odkaz, který vám poslala účetní organizace. S dotazy se obraťte e-mailem na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p>
+    <p>Otevřete odkaz, který jste dostali e-mailem. S dotazy se obraťte e-mailem na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p>
   </div>
 
   <div id="aplikace" hidden>
@@ -32,7 +32,7 @@
       <div id="kdoNovyBox">
         <label for="kdoJmeno">Napište své jméno a příjmení:</label>
         <input type="text" id="kdoJmeno" autocomplete="name" autocapitalize="words" placeholder="Jméno Příjmení" style="margin-top:6px">
-        <input type="text" id="kdoEmail" inputmode="email" autocomplete="email" placeholder="E-mail pro oznámení od účetní organizace (nepovinné)" style="margin-top:6px">
+        <input type="text" id="kdoEmail" inputmode="email" autocomplete="email" placeholder="E-mail pro oznámení (nepovinné)" style="margin-top:6px">
         <button class="tlacitko hlavni" id="kdoUlozit">Pokračovat</button>
       </div>
     </div>
@@ -481,8 +481,8 @@ function vykresliHned() {
   const h = document.createElement('p'); h.className = 'fronta-nadpis';
   h.textContent = chyby ? '⚠️ Nepodařilo se odeslat: ' + chyby + '. Doklady zůstaly v telefonu, zkuste znovu.'
     : zbyva ? 'Odesílá se… zbývá ' + zbyva
-    : overeno === null ? 'Ověřuji u účetní organizace, že je vše uloženo…'
-    : overeno === -2 ? '⚠️ Některý doklad u účetní organizace chybí – zkuste ho poslat znovu.'
+    : overeno === null ? 'Ověřuji, že je vše uloženo…'
+    : overeno === -2 ? '⚠️ Některý doklad se neuložil – zkuste ho poslat znovu.'
     : (koncept && koncept.stranky.length) ? '✅ Odeslané doklady jsou uložené (' + doklady.length + '). Rozpracovaný doklad dokončete níže.'
     : overeno === -1 ? '✅ Vše odesláno (uložení potvrzeno u každého dokladu). Aplikaci můžete zavřít.'
     : '✅ Vše odesláno a ověřeno (' + overeno + '). Aplikaci můžete zavřít.';
