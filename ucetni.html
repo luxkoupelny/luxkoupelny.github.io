@@ -94,6 +94,7 @@
     .stitek { font-size: .72rem; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--svetla); white-space: nowrap; }
     .stitek.hotovost { background: #e6f1e3; color: #1a5e2b; } .stitek.karta { background: #fdf0d8; color: #8a5a00; } .stitek.faktura { background: #e3ecf8; color: #1f4f8a; }
     .stitek.predpis { background: #efe6f6; color: #5b2f86; } .stitek.ceka { background: #eee; color: #666; }
+    .stitek.pdp { background: #fff3cd; color: #7a4d00; border: 1px solid #e8c770; }
     .stitek.duplicita { background: #444; color: #fff; } .stitek.vraceno { background: #b3261e; color: #fff; }
     .dok.dup { opacity: .75; border-left-color: #444; background: #f4f4f4; }
     .dok .akce .vratit { background: #fff; color: #b3261e; border: 1px solid #e3b5b1; }
@@ -460,7 +461,7 @@ function radekDokladu(d, bezCasu) {
   const zauctovano = !!(z && z.zauctovano);
   el.className = 'dok' + (duplicita ? ' dup' : (z && z.zavaznost && !zauctovano ? ' z' + z.zavaznost : '') + (z && z.kontrola ? ' ok' : '')) + (vybrany === d.doklad ? ' vybrany' : '');
   const stitek = duplicita ? '<span class="stitek duplicita">Duplicita</span>'
-    : zpracovano ? '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh] || 'Jiné') + '</span>' + (z.vraceno ? ' <span class="stitek vraceno">↩ Vráceno</span>' : '')
+    : zpracovano ? '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh] || 'Jiné') + '</span>' + stitekPdp(z) + (z.vraceno ? ' <span class="stitek vraceno">↩ Vráceno</span>' : '')
     : '<span class="stitek ceka">' + (d.stav !== 'Hotovo' ? esc(d.stav) : z && /^Chyba/.test(z.zpracovani) ? 'Nezpracováno' : 'Zpracovává se') + '</span>';
   const faktura = zpracovano && !naMiste(z.druh);
   const aktivni = zpracovano && !duplicita && !z.vraceno && !zauctovano;   // lze schvalovat / zaúčtovat
@@ -482,7 +483,7 @@ function radekDokladu(d, bezCasu) {
       (zpracovano && z.popis ? ' · ' + esc(z.popis) : '') + (d.stran > 1 ? ' · ' + d.stran + ' str.' : '') + '</span></div>' +
     '<div class="r2">' + [zpracovano && z.datum ? 'ze dne ' + dt(z.datum) : '', zpracovano && z.splatnost && !naMiste(z.druh) ? 'splatnost ' + dt(z.splatnost) : '',
       zpracovano && z.cislo ? 'č. ' + esc(z.cislo) : '', zpracovano && z.vs && z.vs !== z.cislo ? 'VS ' + esc(z.vs) : '', zpracovano && z.ico ? 'IČO ' + esc(z.ico) : '',
-      zpracovano && z.uhrada ? esc(z.uhrada) : '', jednotka() ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>',
+      zpracovano && z.uhrada ? esc(z.uhrada) : '', zpracovano ? infoPdp(z) : '', jednotka() ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>',
       d.posila ? '👤 <span title="' + esc(d.posila) + '">' + esc(zkOsoba(d.posila, d.kdo)) + '</span>' : ''].filter(Boolean).join(' · ') + '</div>' +
     (d.pozn ? '<div class="r2">💬 ' + esc(d.pozn) + '</div>' : '') +
     (z && z.upozorneni && !zauctovano ? (z.zavaznost ? '<div class="up">⚠️ ' : '<div class="r2">ℹ️ ') + esc(z.upozorneni) + '</div>' : '') +
@@ -548,7 +549,10 @@ function formularUpravy(d) {
     '<div><label>Dodavatel</label><input type="text" name="dodavatel" value="' + esc(z.dodavatel) + '"></div>' +
     (naMiste(z.druh) ? '' : '<div><label>Splatnost</label><input type="date" name="splatnost" value="' + esc(z.splatnost) + '"></div>' +
       '<div><label>Var. symbol</label><input type="text" inputmode="numeric" name="vs" value="' + esc(z.vs) + '"></div>' +
-      '<div class="cela" style="grid-column:span 2"><label>Účet dodavatele (123456789/0800 nebo IBAN)</label><input type="text" name="ucet" value="' + esc(z.ucet || '') + '"></div>') +
+      '<div class="cela" style="grid-column:span 2"><label>Účet dodavatele (123456789/0800 nebo IBAN)</label><input type="text" name="ucet" value="' + esc(z.ucet || '') + '"></div>' +
+      '<div class="cela" style="grid-column:span 2"><label>Režim DPH</label><select name="pdp">' +
+        [['', 'Běžný (DPH na faktuře)'], ['21', 'Přenesená daňová povinnost, 21 %'], ['12', 'Přenesená daňová povinnost, 12 %']]
+          .map(([v, t]) => '<option value="' + v + '"' + (String(z.pdp || '') === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></div>') +
     '<div class="cela"><label>Poznámka účetní</label><input type="text" name="poznamka" value="' + esc(z.poznUcetni) + '"></div>' +
     (z.zavaznost ? '<label class="prepinac cela"><input type="checkbox" name="vyreseno"> Problém je vyřešený (zrušit barevné upozornění)</label>' : '') +
     '<div class="cela"><button class="tlacitko hlavni male">Uložit</button><button class="tlacitko vedlejsi male" type="button" data-zavrit>Zavřít</button></div>';
@@ -557,7 +561,7 @@ function formularUpravy(d) {
     const h = n => f.querySelector('[name=' + n + ']');
     const ok = await volej('ucetni_oprava', { doklad: d.doklad, druh: h('druh').value, datum: h('datum').value, castka: h('castka').value,
       dodavatel: h('dodavatel').value, poznamka: h('poznamka').value,
-      ...(h('ucet') ? { splatnost: h('splatnost').value, vs: h('vs').value, ucet: h('ucet').value } : {}), vyreseno: !!(h('vyreseno') && h('vyreseno').checked) }, ev.target);
+      ...(h('ucet') ? { splatnost: h('splatnost').value, vs: h('vs').value, ucet: h('ucet').value, pdp: h('pdp').value } : {}), vyreseno: !!(h('vyreseno') && h('vyreseno').checked) }, ev.target);
     if (ok) { otevrene.delete(d.doklad); vykresli(); toast('Uloženo'); }
   };
   return f;
@@ -769,6 +773,11 @@ function vykresliOdesilatele() {
 }
 function chybaOd(text) { zprava('chyba', text); toast(text); $('zprava').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 
+/** Přenesená daňová povinnost: dodavatel DPH neúčtuje, daň přizná a zároveň odečte LUX. */
+const danPdp = z => Math.round((Number(z.castka) || 0) * (Number(z.pdp) || 0)) / 100;
+function stitekPdp(z) { return z && z.pdp ? ' <span class="stitek pdp" title="Přenesená daňová povinnost – DPH přizná LUX">PDP</span>' : ''; }
+function infoPdp(z) { return z && z.pdp && typeof z.castka === 'number' ? 'PDP ' + z.pdp + ' %: daň ' + kc(danPdp(z)) + ' přizná LUX' : ''; }
+
 // ============================================================================
 // PLATEBNÍ KALENDÁŘ A QR PLATBA
 // ============================================================================
@@ -801,9 +810,9 @@ function radekPlatby(d, po) {
   const chybi = !qrUcet(z.ucet) ? 'chybí účet' : '';
   el.innerHTML = '<div class="levo"><div class="r1">' +
     '<span class="c' + (po ? ' po-spl' : '') + '">' + (z.splatnost ? dt(z.splatnost) : '–') + '</span>' +
-    '<span class="n">' + esc(d.doklad) + '</span>' + '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh]) + '</span>' +
+    '<span class="n">' + esc(d.doklad) + '</span>' + '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh]) + '</span>' + stitekPdp(z) +
     '<span class="k"><b>' + esc(z.dodavatel || 'Neznámý dodavatel') + '</b>' + (z.popis ? ' · ' + esc(z.popis) : '') + '</span></div>' +
-    '<div class="r2">' + [z.cislo ? 'č. ' + esc(z.cislo) : '', z.vs ? 'VS ' + esc(z.vs) : '', z.ucet ? 'účet ' + esc(z.ucet) : '',
+    '<div class="r2">' + [z.cislo ? 'č. ' + esc(z.cislo) : '', z.vs ? 'VS ' + esc(z.vs) : '', z.ucet ? 'účet ' + esc(z.ucet) : '', infoPdp(z),
       jednotka() ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>', z.zauctovano ? '📗 zaúčtováno' : ''].filter(Boolean).join(' · ') + '</div>' +
     (chybi ? '<div class="up">⚠️ Chybí účet dodavatele – QR nejde vytvořit, doplňte přes ✎ Opravit údaje</div>' : '') +
     '</div><div class="prava"><span class="kc">' + castka + '</span>' +
@@ -853,6 +862,7 @@ function qrPlatba(d) {
     '<table>' + radek('Příjemce', esc(z.dodavatel)) + radek('Účet', esc(z.ucet)) + radek('IBAN', esc(qrUcet(z.ucet))) +
     radek('Částka', z.mena && z.mena !== 'CZK' ? z.castka + ' ' + esc(z.mena) : kc(z.castka)) + radek('Var. symbol', esc(z.vs)) +
     radek('Splatnost', z.splatnost ? dt(z.splatnost) : '') + radek('Faktura', esc(z.cislo)) + '</table>' +
+    (z.pdp ? '<p class="rada"><b>PDP:</b> dodavateli se platí jen tato částka (bez DPH). Daň ' + kc(danPdp(z)) + ' přizná LUX v přiznání k DPH.</p>' : '') +
     '<p class="rada">Naskenujte v mobilní aplikaci banky (QR platba). Před odesláním zkontrolujte údaje s fakturou.</p></div>';
   if (!siroky) box.onclick = e => { if (e.target === box) zavriNahled(); };
   box.querySelector('[data-v=d]').onclick = () => nahled(d, false);
@@ -903,7 +913,9 @@ function souhrnExportu() {
   $('exSouhrn').innerHTML = ano.length
     ? 'Do souboru půjde <b>' + ano.length + '</b> dokladů za ' + kc(ano.reduce((s, d) => s + d.z.castka, 0)) + ' (faktury ' + pocet('faktura') + ', předpisy ' + pocet('predpis') + ', kartou ' + pocet('karta') + ', hotovost ' + pocet('hotovost') + ').'
     : 'V tomto výběru není nic k exportu.';
-  const bezRozpisu = ano.filter(d => !(d.z.dph || []).some(v => typeof v === 'number'));
+  const bezRozpisu = ano.filter(d => !d.z.pdp && !(d.z.dph || []).some(v => typeof v === 'number'));
+  const pdp = ano.filter(d => d.z.pdp);
+  if (pdp.length) $('exSouhrn').innerHTML += '<br>ℹ️ Přenesená daňová povinnost (po importu v POHODĚ u každé: <b>Záznam → Operace → Vyměření DPH</b>, samovyměření DDpdp, odpočet PDpdp): ' + pdp.map(d => esc(d.doklad) + ' (' + d.z.pdp + ' %)').join(', ');
   if (bezRozpisu.length) $('exSouhrn').innerHTML += '<br>ℹ️ Bez rozpisu DPH (půjdou celou částkou bez DPH – zkontrolujte v POHODĚ): ' + bezRozpisu.map(d => esc(d.doklad)).join(', ');
   if (ne.length) $('exSouhrn').innerHTML += '<br>⚠️ Nepůjde: ' + ne.map(x => esc(x.d.doklad) + ' (' + esc(x.proc) + ')').join(', ');
   $('exStahnout').disabled = !ano.length;
@@ -929,26 +941,29 @@ function xmlPohoda(doklady) {
   doklady.forEach(d => {
     const z = d.z, hot = z.druh === 'hotovost', pre = z.druh === 'predpis';
     const [z21, d21, z12, d12, z0] = z.dph || [];
-    const sDph = typeof z21 === 'number' || typeof z12 === 'number';
-    const rozpis = [z21, d21, z12, d12, z0].some(v => typeof v === 'number');
+    const pdp = !!z.pdp;   // PDP: přijatá faktura v nulové sazbě s členěním PN, daň se vyměří v POHODĚ (Záznam → Operace → Vyměření DPH)
+    const sDph = !pdp && (typeof z21 === 'number' || typeof z12 === 'number');
+    const rozpis = !pdp && [z21, d21, z12, d12, z0].some(v => typeof v === 'number');
     let bez = typeof z0 === 'number' ? z0 : 0;
     if (rozpis) { const rozdil = r2(z.castka - [z21, d21, z12, d12, z0].reduce((s, v) => s + (Number(v) || 0), 0)); if (Math.abs(rozdil) < 1) bez = r2(bez + rozdil); }
     else bez = z.castka;   // bez rozpisu DPH (neplátce, paragon bez rozpisu) → celá částka bez DPH
     const castky = '<typ:priceNone>' + r2(bez) + '</typ:priceNone>' +
-      (typeof z12 === 'number' ? '<typ:priceLow>' + z12 + '</typ:priceLow><typ:priceLowVAT>' + (Number(d12) || 0) + '</typ:priceLowVAT>' : '') +
-      (typeof z21 === 'number' ? '<typ:priceHigh>' + z21 + '</typ:priceHigh><typ:priceHighVAT>' + (Number(d21) || 0) + '</typ:priceHighVAT>' : '');
+      (sDph && typeof z12 === 'number' ? '<typ:priceLow>' + z12 + '</typ:priceLow><typ:priceLowVAT>' + (Number(d12) || 0) + '</typ:priceLowVAT>' : '') +
+      (sDph && typeof z21 === 'number' ? '<typ:priceHigh>' + z21 + '</typ:priceHigh><typ:priceHighVAT>' + (Number(d21) || 0) + '</typ:priceHighVAT>' : '');
     const duzp = z.duzp || z.datum;
-    const text = (z.popis || z.dodavatel || 'Doklad ' + d.doklad).slice(0, 240);
+    const text = ((pdp ? 'PDP: ' : '') + (z.popis || z.dodavatel || 'Doklad ' + d.doklad)).slice(0, 240);
+    const clen = pdp ? '<typ:ids>PN</typ:ids>' : '';
     const partner = z.dodavatel || z.ico ? '<typ:address>' + el('typ:company', String(z.dodavatel || '').slice(0, 255)) + el('typ:ico', String(z.ico || '').replace(/\D/g, '').slice(0, 15)) +
       el('typ:dic', /^[A-Z]{2}[0-9A-Z]{2,12}$/.test(z.dic || '') ? z.dic : '') + '</typ:address>' : '';
-    const pozn = 'Import z aplikace LUX, doklad ' + d.doklad + (d.posila ? ', poslal(a) ' + d.posila : '');
+    const pozn = 'Import z aplikace LUX, doklad ' + d.doklad + (d.posila ? ', poslal(a) ' + d.posila : '') +
+      (pdp ? '. Přenesená daňová povinnost ' + z.pdp + ' %: Záznam / Operace / Vyměření DPH (samovyměření DDpdp, odpočet PDpdp), daň ' + danPdp(z) + ' Kč.' : '');
     const odkaz = z.soubor || d.url || '';
     let doc;
     if (hot) {
       doc = '<vch:voucher version="2.0"><vch:voucherHeader>' +
         '<vch:voucherType>expense</vch:voucherType><vch:cashAccount><typ:ids>' + x($('exPokladna').value.trim()) + '</typ:ids></vch:cashAccount>' +
         el('vch:originalDocument', String(z.cislo || '').slice(0, 32)) + el('vch:date', z.datum) + el('vch:datePayment', z.datum) + el('vch:dateTax', duzp) +
-        (sDph ? el('vch:dateKHDPH', duzp) : '') + el('vch:text', text) + (partner ? '<vch:partnerIdentity>' + partner + '</vch:partnerIdentity>' : '') +
+        (sDph ? el('vch:dateKHDPH', duzp) : '') + (clen ? '<vch:classificationVAT>' + clen + '</vch:classificationVAT>' : '') + el('vch:text', text) + (partner ? '<vch:partnerIdentity>' + partner + '</vch:partnerIdentity>' : '') +
         el('vch:note', pozn) + el('vch:intNote', odkaz) +
         '</vch:voucherHeader><vch:voucherSummary><vch:homeCurrency>' + castky + '</vch:homeCurrency></vch:voucherSummary></vch:voucher>';
     } else {
@@ -958,7 +973,7 @@ function xmlPohoda(doklady) {
         '<inv:invoiceType>' + (pre ? 'commitment' : 'receivedInvoice') + '</inv:invoiceType>' +
         el('inv:symVar', vs) + el('inv:originalDocument', String(z.cislo || '').slice(0, 32)) +
         el('inv:date', z.datum) + el('inv:dateTax', duzp) + (sDph ? el('inv:dateKHDPH', duzp) : '') + el('inv:dateDue', z.druh === 'karta' ? '' : z.splatnost) +
-        el('inv:text', text) + (partner ? '<inv:partnerIdentity>' + partner + '</inv:partnerIdentity>' : '') +
+        (clen ? '<inv:classificationVAT>' + clen + '</inv:classificationVAT>' : '') + el('inv:text', text) + (partner ? '<inv:partnerIdentity>' + partner + '</inv:partnerIdentity>' : '') +
         '<inv:paymentType><typ:paymentType>' + (z.druh === 'karta' ? 'creditcard' : 'draft') + '</typ:paymentType></inv:paymentType>' +
         (ucet && z.druh !== 'karta' ? '<inv:paymentAccount><typ:accountNo>' + (ucet[1] && Number(ucet[1]) ? ucet[1] + '-' : '') + ucet[2] + '</typ:accountNo><typ:bankCode>' + ucet[3] + '</typ:bankCode></inv:paymentAccount>' : '') +
         el('inv:note', pozn) + el('inv:intNote', odkaz) +
