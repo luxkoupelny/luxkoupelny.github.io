@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 12:30 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PLATBY = '2026-12-20 12:30';
+// VERZE 2026-12-20 13:15 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_PLATBY = '2026-12-20 13:15';
 /**
  * LUX Koupelny – Platby.gs   (nový soubor, vkládá se do Apps Scriptu vedle Sprava.gs, Prijem.gs, Zpracovani.gs)
  * ----------------------------------------------------------------------------
@@ -233,9 +233,14 @@ function odkazKlienta_() {
 }
 
 /** Stav pro Správu → Nastavení → Platby pro klienta. */
+/** „Ahoj Koljo“ podle Správy → Nastavení → Platby pro klienta → Oslovení; bez něj jen „Ahoj“. */
+function osloveniKlienta_() {
+  const o = PropertiesService.getScriptProperties().getProperty('KLIENT_OSLOVENI');
+  return o ? 'Ahoj ' + o : 'Ahoj';
+}
 function stavKlienta_() {
   const props = PropertiesService.getScriptProperties();
-  return { odkaz: odkazKlienta_(), email: props.getProperty('KLIENT_EMAIL') || '', posledni: props.getProperty('KLIENT_POSLEDNI') || '' };
+  return { odkaz: odkazKlienta_(), email: props.getProperty('KLIENT_EMAIL') || '', posledni: props.getProperty('KLIENT_POSLEDNI') || '', osloveni: props.getProperty('KLIENT_OSLOVENI') || '' };
 }
 
 /** Správa: akce sprava_klient_* (uložit e-mail, poslat odkaz, poslat přehled hned, nový odkaz). */
@@ -246,6 +251,8 @@ function spravaKlient_(p) {
       const e = String(p.email || '').split(/[\s,;]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(', ');
       if (String(p.email || '').trim() && !e) throw new Error('Neplatný e-mail.');
       if (e) props.setProperty('KLIENT_EMAIL', e); else props.deleteProperty('KLIENT_EMAIL');
+      const osl = String(p.osloveni || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (osl) props.setProperty('KLIENT_OSLOVENI', osl); else props.deleteProperty('KLIENT_OSLOVENI');
       zalozCasovacPlateb_();
       return { hlaska: e ? 'Uloženo. Přehled plateb bude chodit každé pondělí ráno a 3 dny před splatností.' : 'E-mail smazán, přehled nebude chodit.' };
     }
@@ -286,7 +293,8 @@ function apiKlient_(p) {
     try { potvrditPlatbu_(p.id, p.splatnost); } finally { lock.releaseLock(); }
   }
   return { platby: platbyKZaplaceni_(ss, true).map(pl => Object.assign(pl, { iban: ibanZUctu_(pl.ucet), qr: ibanZUctu_(pl.ucet) ? spayd_(pl) : '' })),
-    aktualizovano: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd.M.yyyy H:mm') };
+    aktualizovano: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd.M.yyyy H:mm'),
+    osloveni: PropertiesService.getScriptProperties().getProperty('KLIENT_OSLOVENI') || '' };
 }
 
 const kcText_ = n => Number(n).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u00a0/g, ' ') + ' Kč';
@@ -325,15 +333,16 @@ function platbyEmail(vynutit) {
       '<td style="padding:10px 8px;border-bottom:1px solid #e3e6ea;text-align:right;white-space:nowrap;vertical-align:top"><b>' + (pl.mena === 'CZK' ? kcText_(pl.castka) : pl.castka + ' ' + escH_(pl.mena)) + '</b></td>' +
       '<td style="padding:10px 8px;border-bottom:1px solid #e3e6ea;text-align:center">' + (qr ? '<img src="cid:qr' + i + '" width="130" height="130" alt="QR platba">' : '<span style="font-size:12px;color:#b3261e">chybí účet</span>') + '</td></tr>';
   }).join('');
-  const odkaz = odkazKlienta_();
+  const odkaz = odkazKlienta_(), ahoj = osloveniKlienta_();
   const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:640px">' +
+    '<p style="margin:0 0 10px">' + escH_(ahoj) + ',<br>tady je přehled plateb, které je potřeba zaplatit.</p>' +
     '<h2 style="margin:0 0 6px">K zaplacení: ' + platby.length + ' ' + (platby.length === 1 ? 'platba' : platby.length < 5 ? 'platby' : 'plateb') + ', ' + kcText_(soucet) + '</h2>' +
     (po.length ? '<p style="color:#b3261e;margin:0 0 10px"><b>Po splatnosti: ' + po.length + '</b></p>' : '') +
     (odkaz ? '<p style="margin:0 0 12px"><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít přehled plateb</a></p>' : '') +
     '<table style="border-collapse:collapse;width:100%">' + radky + '</table>' +
-    '<p style="font-size:13px;color:#5a6672">QR kódy jsou i v příloze: v iPhonu je uložíte do Fotek a v bankovní aplikaci zvolíte QR platbu z obrázku. Před odesláním platby zkontrolujte údaje. ' +
-    'Po zaplacení klepněte v přehledu plateb na „Zaplaceno“, platba se Vám přestane nabízet.</p></div>';
-  const text = 'K zaplacení:\n' + platby.map(pl => '- ' + pl.prijemce + ', ' + kcText_(pl.castka) + ', splatnost ' + dtText_(pl.splatnost) + ', účet ' + pl.ucet + (pl.vs ? ', VS ' + pl.vs : '')).join('\n') + (odkaz ? '\n\nPřehled: ' + odkaz : '');
+    '<p style="font-size:13px;color:#5a6672">QR kódy máš i v příloze: v iPhonu je uložíš do Fotek a v bankovní aplikaci zvolíš QR platbu z obrázku. Před odesláním platby si údaje zkontroluj. ' +
+    'Po zaplacení klepni v přehledu plateb na „Zaplaceno“ a platba se Ti přestane nabízet.</p><p>Díky<br>Vít</p></div>';
+  const text = ahoj + ',\nk zaplacení máš:\n' + platby.map(pl => '- ' + pl.prijemce + ', ' + kcText_(pl.castka) + ', splatnost ' + dtText_(pl.splatnost) + ', účet ' + pl.ucet + (pl.vs ? ', VS ' + pl.vs : '')).join('\n') + (odkaz ? '\n\nPřehled: ' + odkaz : '');
   MailApp.sendEmail({ to: email, subject: 'K zaplacení: ' + platby.length + ' ' + (po.length ? '(po splatnosti ' + po.length + ') ' : '') + '– ' + kcText_(soucet),
     body: text, htmlBody: html, inlineImages: obrazky, attachments: prilohy, name: 'LUX Koupelny' });
   props.setProperty('KLIENT_POSLEDNI', Utilities.formatDate(ted, tz, 'd.M.yyyy H:mm') + ' (' + platby.length + ')');
@@ -344,15 +353,15 @@ function poslatOdkazKlientovi_(email) {
   const odkaz = odkazKlienta_();
   if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do Správy.');
   const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:600px">' +
-    '<p>Dobrý den,</p><p>tady je Váš přehled plateb k úhradě. Najdete v něm schválené faktury a další závazky s QR kódem pro bankovní aplikaci.</p>' +
+    '<p>' + escH_(osloveniKlienta_()) + ',</p><p>připravil jsem Ti přehled plateb k úhradě. Najdeš v něm schválené faktury a další platby (pojištění, daně) s QR kódem pro bankovní aplikaci.</p>' +
     '<p><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít přehled plateb</a></p>' +
-    '<p><b>Ikona na plochu iPhonu:</b> otevřete odkaz v Safari → tlačítko Sdílet (čtvereček se šipkou) → <b>Přidat na plochu</b>.</p>' +
-    '<p><b>Jak zaplatit:</b> u platby klepněte na <b>Uložit QR do Fotek</b>, v bankovní aplikaci zvolte QR platbu a načtěte obrázek z Fotek. Nebo si údaje zkopírujte tlačítky Kopírovat.</p>' +
-    '<p>Po zaplacení klepněte u platby na <b>Zaplaceno</b>, přestane se Vám nabízet.</p>' +
-    '<p>Každé pondělí ráno a 3 dny před splatností Vám přijde e-mail s přehledem.</p>' +
-    '<p>Odkaz je jen pro Vás, nikomu ho prosím nepřeposílejte.</p></div>';
-  MailApp.sendEmail({ to: email, subject: 'Přehled plateb k úhradě – odkaz', htmlBody: html,
-    body: 'Přehled plateb k úhradě: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.', name: 'LUX Koupelny' });
+    '<p><b>Ikona na plochu iPhonu:</b> otevři odkaz v Safari → tlačítko Sdílet (čtvereček se šipkou) → <b>Přidat na plochu</b>.</p>' +
+    '<p><b>Jak zaplatit:</b> u platby klepni na <b>Uložit QR do Fotek</b>, v bankovní aplikaci zvol QR platbu a načti obrázek z Fotek. Nebo si údaje zkopíruj tlačítky Kopírovat.</p>' +
+    '<p>Po zaplacení klepni u platby na <b>Zaplaceno</b> a přestane se Ti nabízet.</p>' +
+    '<p>Každé pondělí ráno a 3 dny před splatností Ti přijde e-mail s přehledem.</p>' +
+    '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>Vít</p></div>';
+  MailApp.sendEmail({ to: email, subject: 'Tvoje platby k úhradě', htmlBody: html,
+    body: osloveniKlienta_() + ',\npřipravil jsem Ti přehled plateb k úhradě: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.', name: 'LUX Koupelny' });
 }
 
 // ============================================================================

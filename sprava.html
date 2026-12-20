@@ -104,9 +104,10 @@
       <button class="tlacitko vedlejsi male" id="ucetniKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="ucetniNovy">Nový odkaz (starý přestane fungovat)</button>
       <h2>Platby pro klienta (K zaplacení)</h2>
-      <p class="rada" style="margin-top:0">Klient má vlastní odkaz na stránku s platbami (schválené faktury a ručně přidané závazky, QR kód, uložení QR do Fotek, kopírování údajů). Na e-mail mu chodí přehled každé pondělí ráno a 3 dny před splatností.</p>
+      <p class="rada" style="margin-top:0">Klient má vlastní odkaz na stránku s platbami (schválené faktury a ručně přidané závazky, QR kód, uložení QR do Fotek, kopírování údajů). Na e-mail mu chodí přehled každé pondělí ráno a 3 dny před splatností. Texty pro klienta jsou v tykání, s oslovením „Ahoj …“.</p>
       <div style="display:flex;gap:8px">
         <input type="email" id="klientEmail" placeholder="E-mail klienta" autocomplete="off">
+        <input type="text" id="klientOsloveni" placeholder="Oslovení (Koljo)" autocomplete="off" style="max-width:170px" title="Oslovení v 5. pádě: „Ahoj Koljo“. Klientovi se tyká.">
         <button class="tlacitko vedlejsi male" id="klientUlozit" style="margin:0">Uložit</button>
       </div>
       <p class="kdo" id="klientStav"></p>
@@ -145,7 +146,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tato Správa počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, Správa nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-20 12:30', prijem: '2026-12-20 12:30', zpracovani: '2026-12-20 11:30', platby: '2026-12-20 12:30' };
+const SERVER_VERZE = { sprava: '2026-12-20 12:30', prijem: '2026-12-20 12:30', zpracovani: '2026-12-20 11:30', platby: '2026-12-20 13:15' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -247,7 +248,7 @@ if (!p.s || !p.a) {
   };
   $('ucetniKopirovat').onclick = ev => data && kopiruj(data.ucetni, ev.target);
   const hlaska = ok => { if (ok && data.hlaska) { toast(data.hlaska); zprava('ok', data.hlaska); } };
-  $('klientUlozit').onclick = ev => volej('sprava_klient_email', { email: $('klientEmail').value }, ev.target).then(hlaska);
+  $('klientUlozit').onclick = ev => volej('sprava_klient_email', { email: $('klientEmail').value, osloveni: $('klientOsloveni').value }, ev.target).then(hlaska);
   $('klientPoslat').onclick = ev => volej('sprava_klient_odkaz', {}, ev.target).then(hlaska);
   $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaska);
   $('klientKopirovat').onclick = ev => data && data.klient && kopiruj(data.klient.odkaz, ev.target);
@@ -317,7 +318,8 @@ function vykresli() {
   const kl = data.klient;
   if (kl) {
     if (document.activeElement !== $('klientEmail')) $('klientEmail').value = kl.email || '';
-    $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail klienta není vyplněný, přehled nechodí.';
+    if (document.activeElement !== $('klientOsloveni')) $('klientOsloveni').value = kl.osloveni || '';
+    $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.osloveni ? ' (Ahoj ' + kl.osloveni + ')' : '') + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail klienta není vyplněný, přehled nechodí.';
   }
   ['klientPoslat', 'klientPrehled'].forEach(id => { $(id).disabled = !(kl && kl.email); });
   $('klientKopirovat').disabled = !(kl && kl.odkaz);
