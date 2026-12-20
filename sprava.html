@@ -267,9 +267,18 @@ if (!p.s || !p.a) {
   };
   $('ucetniKopirovat').onclick = ev => data && kopiruj(data.ucetni, ev.target);
   const hlaska = ok => { if (ok && data.hlaska) { toast(data.hlaska); zprava('ok', data.hlaska); } };
-  $('klientUlozit').onclick = ev => volej('sprava_klient_email', { email: $('klientEmail').value }, ev.target).then(hlaska);
-  $('klientPoslat').onclick = ev => volej('sprava_klient_odkaz', {}, ev.target).then(hlaska);
-  $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaska);
+  // Server vrací stav klienta načtený PŘED uložením → po akci načíst přehled znovu, ať je vidět uložený e-mail a tlačítka se odemknou
+  const hlaskaKlient = async ok => {
+    if (!ok) return false;
+    const h = data.hlaska;
+    await volej('sprava_prehled');
+    if (h) { toast(h); zprava('ok', h); }
+    return true;
+  };
+  $('klientUlozit').onclick = ev => { const b = ev.target; volej('sprava_klient_email', { email: $('klientEmail').value.trim() }, b).then(hlaskaKlient).then(ok => {
+    if (!ok) return; b.textContent = '✓ uloženo'; setTimeout(() => { b.textContent = 'Uložit'; }, 3000); }); };
+  $('klientPoslat').onclick = ev => volej('sprava_klient_odkaz', {}, ev.target).then(hlaskaKlient);
+  $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaskaKlient);
   $('klientKopirovat').onclick = ev => data && data.klient && kopiruj(data.klient.odkaz, ev.target);
   const kn = $('klientNovy');
   kn.onclick = () => {
@@ -278,7 +287,7 @@ if (!p.s || !p.a) {
       setTimeout(() => { delete kn.dataset.potvrdit; kn.textContent = 'Nový odkaz (starý přestane fungovat)'; }, 4000);
       return;
     }
-    volej('sprava_klient_novy', {}, kn).then(hlaska);
+    volej('sprava_klient_novy', {}, kn).then(hlaskaKlient);
   };
   const un = $('ucetniNovy');
   un.onclick = () => {
