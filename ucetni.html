@@ -286,6 +286,7 @@ if (!p.s || !p.u) {
   $('odesBtn').onclick = () => {
     if ($('odesBtn').classList.contains('aktivni')) { document.querySelector('[data-zalozka="' + rezim + '"]').click(); return; }
     document.querySelectorAll('[data-zalozka]').forEach(x => x.classList.remove('aktivni'));
+    vyprazdniPanel();
     $('z-doklady').hidden = true; ['mesice', 'oznameni'].forEach(x => { $('z-' + x).hidden = true; });
     $('z-odesilatele').hidden = false; $('odesBtn').classList.add('aktivni');
   };
@@ -295,6 +296,7 @@ if (!p.s || !p.u) {
   // Po návratu do okna obnovit – ale ne, když je rozepsaná úprava (formulář by se vymazal)
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('.uprava')) volej('ucetni_prehled'); });
   document.querySelectorAll('[data-zalozka]').forEach(b => b.onclick = () => {
+    if (!b.classList.contains('aktivni')) vyprazdniPanel();   // jiná záložka = prázdný pravý panel
     document.querySelectorAll('[data-zalozka]').forEach(x => x.classList.toggle('aktivni', x === b));
     const z = b.dataset.zalozka, seznamovy = REZIMY.indexOf(z) >= 0;
     if (seznamovy) { rezim = z; vykresli(); }
@@ -376,6 +378,7 @@ async function volej(akce, extra, tlacitko) {
     zprava('', '');
     stavServeru();
     vykresli();
+    obnovPanel();
     hlidejZpracovani();
     return true;
   } catch (e) {
@@ -626,10 +629,10 @@ function nahled(d, original) {
     box.querySelectorAll('[data-v=u],[data-v=o]').forEach(b => b.classList.toggle('aktivni', (b.dataset.v === 'o') === !!o));
   };
   if (!siroky) box.onclick = e => { if (e.target === box) zavriNahled(); };
-  box.querySelector('[data-v=x]').onclick = () => { zavriNahled(); if (siroky) { panel.innerHTML = '<div class="prazdny">Klepněte na doklad vlevo,<br>zobrazí se tady.</div>'; vybrany = ''; oznacVybrany(); } };
+  box.querySelector('[data-v=x]').onclick = vyprazdniPanel;
   if (orig) { box.querySelector('[data-v=u]').onclick = () => ukaz(false); box.querySelector('[data-v=o]').onclick = () => ukaz(true); }
   ukaz(original && orig);
-  vybrany = d.doklad; oznacVybrany();
+  vybrany = d.doklad; panelStav = { typ: 'nahled', url: upr, original: !!(original && orig) }; oznacVybrany();
 }
 /** Původní doklad, jehož je tento duplicitou (podle upozornění „… už je jako D00012“). */
 function puvodni(d) {
@@ -650,6 +653,27 @@ function oznacVybrany() {
   document.querySelectorAll('#seznam .dok').forEach(x => x.classList.toggle('vybrany', x.querySelector('.n') && x.querySelector('.n').textContent === vybrany));
 }
 function zavriNahled() { const n = $('nahled'); if (n) n.remove(); }
+/** Pravý panel zpět do prázdného stavu (při ✕, přepnutí záložky nebo když položka zmizela). */
+var panelStav = null;
+function vyprazdniPanel() {
+  zavriNahled();
+  const panel = $('panel');
+  if (panel) panel.innerHTML = '<div class="prazdny">Klepněte na doklad vlevo,<br>zobrazí se tady.</div>';
+  vybrany = ''; panelStav = null; oznacVybrany();
+}
+/** Po obnovení dat: panel ukáže aktuální údaje, nebo se zavře, když položka zmizela. */
+function obnovPanel() {
+  if (!vybrany || !panelStav) return;
+  if (panelStav.typ === 'qr') {
+    const d = (rezim === 'platby' && document.querySelector('#seznam .dok.vybrany'))
+      ? (data.doklady.find(x => x.doklad === vybrany) || zavazkyPlateb().find(x => x.doklad === vybrany)) : null;
+    if (d) qrPlatba(d); else vyprazdniPanel();
+    return;
+  }
+  const d = data.doklady.find(x => x.doklad === vybrany);
+  if (!d) vyprazdniPanel();
+  else if (d.url !== panelStav.url) nahled(d, panelStav.original);   // jen při změně souboru, jinak by se náhled zbytečně načítal znovu
+}
 
 let poSouhrnu = 'mesic';
 /** Přepínač účetní jednotky nahoře: platí pro všechny záložky. */
@@ -1022,8 +1046,8 @@ function qrPlatba(d) {
     '<p class="rada">Naskenujte v mobilní aplikaci banky (QR platba). Před odesláním zkontrolujte údaje s fakturou.</p></div>';
   if (!siroky) box.onclick = e => { if (e.target === box) zavriNahled(); };
   if (!d.zavazek) box.querySelector('[data-v=d]').onclick = () => nahled(d, false);
-  box.querySelector('[data-v=x]').onclick = () => { zavriNahled(); if (siroky) { panel.innerHTML = '<div class="prazdny">Klepněte na doklad vlevo,<br>zobrazí se tady.</div>'; vybrany = ''; oznacVybrany(); } };
-  vybrany = d.doklad; oznacVybrany();
+  box.querySelector('[data-v=x]').onclick = vyprazdniPanel;
+  vybrany = d.doklad; panelStav = { typ: 'qr' }; oznacVybrany();
 }
 
 // ============================================================================
