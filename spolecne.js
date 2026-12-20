@@ -38,10 +38,19 @@ const jeIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(
 const jeZPlochy = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 /** Manifest pro instalaci na plochu (iPhone ho vynechá a uloží aktuální adresu i s kódem). */
-function pripojManifest(soubor) {
+/** Manifest pro instalaci. S odkazem: start_url = celý odkaz i s klíčem (ikona na ploše pak funguje,
+ *  i když si prohlížeč klíč nepamatuje – např. odkaz poprvé otevřený z WhatsAppu). */
+function pripojManifest(soubor, odkaz) {
   if (jeIos) return;
   const l = document.createElement('link'); l.rel = 'manifest'; l.href = soubor;
-  document.head.append(l);
+  if (!odkaz) { document.head.append(l); return; }
+  fetch(soubor, { cache: 'no-cache' }).then(r => r.json()).then(m => {
+    const abs = u => new URL(u, new URL(soubor, location.href)).href;
+    m.id = abs(m.id || m.start_url); m.scope = abs(m.scope); m.start_url = odkaz;
+    (m.icons || []).forEach(i => { i.src = abs(i.src); });
+    l.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+    document.head.append(l);
+  }).catch(() => document.head.append(l));
 }
 
 let instalace = null;

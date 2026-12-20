@@ -138,7 +138,6 @@ if (!p.s || !p.k) {
   document.getElementById('bezOdkazu').hidden = false;
 } else {
   document.getElementById('aplikace').hidden = false;
-  pripojManifest('manifest.webmanifest');
   const info = JSON.parse(localStorage.getItem('lux-info') || '{}');
   if (info.k === p.k) { document.getElementById('jmeno').textContent = info.jmeno; maxMb = info.maxMb || maxMb; osoby = info.osoby || []; }
   api(p, { akce: 'odesilatel', k: p.k }).then(d => {
@@ -149,6 +148,7 @@ if (!p.s || !p.k) {
   const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&k=' + p.k +
     (jmenoZOdkazu ? '&j=' + encodeURIComponent(jmenoZOdkazu) : '');
   if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);   // iPhone uloží na plochu adresu i s kódem
+  pripojManifest('manifest.webmanifest', odkaz);
   navodPlocha(document.getElementById('plocha'), odkaz, 'lux-plocha-skryt');
 
   document.getElementById('foto').addEventListener('change', pridej);

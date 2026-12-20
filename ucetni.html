@@ -278,9 +278,9 @@ if (!p.s || !p.u) {
   $('bezOdkazu').hidden = false;
 } else {
   $('aplikace').hidden = false;
-  pripojManifest('ucetni.webmanifest');
   const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&u=' + p.u;
   if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);
+  pripojManifest('ucetni.webmanifest', odkaz);
   navodPlocha($('plocha'), odkaz, 'lux-ucetni-plocha-skryt');
   try { data = ocisti(JSON.parse(localStorage.getItem('lux-ucetni-data'))); if (data) vykresli(); } catch (e) { data = null; }
   window.addEventListener('error', e => zprava('chyba', 'Chyba zobrazení: ' + e.message));

@@ -93,7 +93,7 @@ if (!p.s || !p.t) {
   $('aplikace').hidden = false;
   const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&t=' + p.t;
   if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);
-  pripojManifest('platby.webmanifest');
+  pripojManifest('platby.webmanifest', odkaz);
   navodPlocha($('plocha'), odkaz, 'lux-platby-plocha-skryt', true);
   try { data = JSON.parse(localStorage.getItem('lux-platby-data')); if (data) vykresli(); } catch (e) { data = null; }
   volej('klient_platby');
