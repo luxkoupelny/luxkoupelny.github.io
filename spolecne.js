@@ -48,7 +48,7 @@ let instalace = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalace = e; document.dispatchEvent(new Event('lze-instalovat')); });
 
 /** Návod „Přidat na plochu“ podle telefonu. box = <details>, odkaz = adresa k zkopírování. */
-function navodPlocha(box, odkaz, klicSkryti) {
+function navodPlocha(box, odkaz, klicSkryti, tykat) {
   if (jeZPlochy || localStorage.getItem(klicSkryti)) { box.hidden = true; return; }
   const ua = navigator.userAgent;
   const vestaveny = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|GSA\/|; wv\)|WhatsApp|Viber|Snapchat/.test(ua);
@@ -70,6 +70,8 @@ function navodPlocha(box, odkaz, klicSkryti) {
   } else {
     kroky = ['Vpravo nahoře klepněte na <b>⋮</b>.', 'Zvolte <b>Přidat na plochu</b> nebo <b>Instalovat aplikaci</b>.'];
   }
+  if (tykat) kroky = kroky.map(k => k.replace('máte', 'máš').replace('Zkopírujte', 'Zkopíruj').replace('Otevřete', 'Otevři').replace('vložte', 'vlož')
+    .replace('pokračujte', 'pokračuj').replace('klepněte', 'klepni').replace('Klepněte', 'Klepni').replace('Zvolte', 'Zvol'));
   box.innerHTML = '<summary>📲 ' + (/Mobi|Android/.test(ua) ? 'Přidat na plochu telefonu' : 'Nainstalovat jako aplikaci do počítače') + '</summary>' +
     '<button type="button" class="tlacitko zlate" data-instalovat hidden>📲 Nainstalovat na plochu</button>' +
     '<ol>' + kroky.map(k => '<li>' + k + '</li>').join('') + '</ol>' +
