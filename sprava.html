@@ -345,9 +345,9 @@ function vykresli() {
   const kl = data.klient;
   if (kl) {
     if (document.activeElement !== $('klientEmail')) $('klientEmail').value = kl.email || '';
-    if (document.activeElement !== $('klientOsloveni')) $('klientOsloveni').value = kl.osloveni || '';
-    if (document.activeElement !== $('klientJmeno')) $('klientJmeno').value = kl.jmeno || '';
-    const jm = { doklady: kl.podpisDoklady || 'Dalibor', klient: kl.jmeno || '' };
+    if (document.activeElement !== $('klientOsloveni')) $('klientOsloveni').value = kl.osloveni || 'Koljo';
+    if (document.activeElement !== $('klientJmeno')) $('klientJmeno').value = kl.jmeno || 'Kolja';
+    const jm = { doklady: kl.podpisDoklady || 'Dalibor', klient: kl.jmeno || 'Kolja' };
     document.querySelectorAll('[data-jmeno]').forEach(el => { el.textContent = jm[el.dataset.jmeno] || 'klient'; });
     function komu(j) { return /a$/i.test(j) ? j.slice(0, -1) + 'ovi' : /[bcčdďfghjklmnňprřsštťvzž]$/i.test(j) ? j + 'ovi' : j; }   // Dalibor → Daliborovi, Kolja → Koljovi
     document.querySelectorAll('[data-komu]').forEach(el => { el.textContent = jm[el.dataset.komu] ? komu(jm[el.dataset.komu]) : 'klientovi'; });
