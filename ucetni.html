@@ -74,6 +74,8 @@
     .prepinace { display: inline-flex; gap: 0; margin: 0 0 10px; border: 1px solid #c9d1da; border-radius: 8px; overflow: hidden; }
     .prepinace button { font: inherit; font-size: .88rem; padding: 6px 14px; border: 0; background: #fff; color: var(--modra); cursor: pointer; }
     .prepinace button.aktivni { background: var(--modra); color: #fff; }
+    .filtry .razeni { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--seda); }
+    .filtry .razeni select { width: auto; }
     .filtry { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
     .filtry select, .filtry input, .uprava select, .uprava input { width: 100%; padding: 9px; border: 1px solid #d0d7de; border-radius: 8px; font: inherit; background: #fff; }
     @media (max-width: 700px) { .filtry { grid-template-columns: 1fr 1fr; } }
@@ -211,13 +213,14 @@
           <option value="ceka">Ještě nezpracované</option>
         </select>
         <select id="zakazka" autocomplete="off" hidden><option value="">Všechny zakázky</option></select>
-        <select id="razeni" autocomplete="off" title="Řazení dokladů">
-          <option value="datum-">⇅ Datum, nové</option>
-          <option value="datum+">⇅ Datum, staré</option>
-          <option value="prijato-">⇅ Přijetí, nové</option>
-          <option value="prijato+">⇅ Přijetí, staré</option>
-        </select>
         <input type="search" id="hledat" placeholder="Hledat (číslo, dodavatel…)">
+        <label class="razeni">Řazení:
+        <select id="razeni" autocomplete="off">
+          <option value="datum-">Datum dokladu – od nejnovějších</option>
+          <option value="datum+">Datum dokladu – od nejstarších</option>
+          <option value="prijato-">Datum doručení – od nejnovějších</option>
+          <option value="prijato+">Datum doručení – od nejstarších</option>
+        </select></label>
       </div>
       <div class="legenda">
         <span class="jenKontrola" style="--b:#d1453b">nečitelné / chybí údaj</span><span class="jenKontrola" style="--b:#e8a33a">ověřit (nejistota, duplicita…)</span><span style="--b:#3c9a52">schváleno k proplacení</span>
