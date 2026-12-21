@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 16:05 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-21 16:05';
+// VERZE 2026-12-21 22:10 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-21 22:10';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -269,6 +269,7 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   const pdp = v.pdp === true;
   nastav(DK.PDP, pdp ? ([21, 12].indexOf(v.pdp_sazba) >= 0 ? v.pdp_sazba : 21) : '');
   const roz = pdp ? Object.assign(rozpisDph_([]), { z0: typeof v.castka === 'number' ? v.castka : '' }) : rozpisDph_(v.dph);
+  const kontrolaDph = pdp || roz.jina ? { texty: [], problem: false } : kontrolaRozpisuDph_(roz, v.castka);   // případně doplní chybějící DPH do roz
   [[DK.ZAKLAD21, roz.z21], [DK.DPH21, roz.d21], [DK.ZAKLAD12, roz.z12], [DK.DPH12, roz.d12], [DK.ZAKLAD0, roz.z0]].forEach(([sl, h]) => nastav(sl, h));
   nastav(DK.UCET, ucetDodavatele_(v.ucet, v.iban));
   // Účet z faktury s chybným kontrolním součtem nebo neznámou bankou = ověřit (AI mohla špatně přečíst číslice)
@@ -277,12 +278,10 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
     radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1], ku.chyba || ku.varovani].filter(Boolean).join('; ');
     if (!(Number(radekData[DK.ZAVAZNOST - 1]) > 0)) nastav(DK.ZAVAZNOST, 1);
   }
-  // Rozpis DPH musí sedět na celkovou částku (tolerance 1 Kč na zaokrouhlení); jiná sazba než 21/12/0 = ověřit
-  if (roz.jina) roz.texty.forEach(t => radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1], t].filter(Boolean).join('; '));
-  if (roz.soucet !== null && typeof v.castka === 'number' && Math.abs(roz.soucet - v.castka) > 1) {
-    radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1], 'Rozpis DPH (' + roz.soucet + ') nesouhlasí s částkou ' + v.castka].filter(Boolean).join('; ');
-  }
-  if ((roz.jina || (roz.soucet !== null && typeof v.castka === 'number' && Math.abs(roz.soucet - v.castka) > 1)) && !(Number(radekData[DK.ZAVAZNOST - 1]) > 0)) nastav(DK.ZAVAZNOST, 1);
+  // DPH musí odpovídat základu, součet částce (s tolerancí na zaokrouhlení); jiná sazba než 21/12/0 = ověřit
+  const dphTexty = roz.texty.concat(roz.jina ? [] : kontrolaDph.texty);
+  if (dphTexty.length) radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1]].concat(dphTexty).filter(Boolean).join('; ');
+  if ((roz.jina || kontrolaDph.problem) && !(Number(radekData[DK.ZAVAZNOST - 1]) > 0)) nastav(DK.ZAVAZNOST, 1);
   nastav(DK.STAV, 'Hotovo');
   if (kontroly.duplicita) {
     nastav(DK.STAV, 'Duplicita');
@@ -311,22 +310,86 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
 
 /** Rozpis DPH z AI → základy a daň podle sazeb 21 / 12 / 0 (prázdné, když doklad rozpis neuvádí). */
 function rozpisDph_(dph) {
-  const o = { z21: '', d21: '', z12: '', d12: '', z0: '', soucet: null, jina: false, texty: [] };
+  const o = { z21: '', d21: '', z12: '', d12: '', z0: '', jina: false, texty: [] };
   const r2 = x => Math.round(x * 100) / 100;
   const radky = (dph || []).filter(x => x && typeof x.sazba === 'number' && (typeof x.zaklad === 'number' || typeof x.dan === 'number'));
   if (!radky.length) return o;
-  let soucet = 0;
   radky.forEach(x => {
-    const z = typeof x.zaklad === 'number' ? x.zaklad : 0, d = typeof x.dan === 'number' ? x.dan : 0;
-    soucet += z + d;
-    const pricti = (kz, kd) => { o[kz] = r2((Number(o[kz]) || 0) + z); if (kd) o[kd] = r2((Number(o[kd]) || 0) + d); };
+    const pricti1 = (k, x) => { if (k && typeof x === 'number') o[k] = r2((Number(o[k]) || 0) + x); };   // co na dokladu není, zůstane prázdné
+    const pricti = (kz, kd) => { pricti1(kz, x.zaklad); pricti1(kd, x.dan); };
     if (x.sazba === 21) pricti('z21', 'd21');
     else if (x.sazba === 12) pricti('z12', 'd12');
     else if (x.sazba === 0) pricti('z0', '');
     else { o.jina = true; o.texty.push('Sazba DPH ' + x.sazba + ' % – ověřit'); }
   });
-  o.soucet = r2(soucet);
   return o;
+}
+
+/** Částka do upozornění: 1425.87 → 1425,87 */
+function castkaText_(n) { return Number(n).toFixed(2).replace('.', ','); }
+
+const TOLERANCE_DPH = 0.10;           // DPH × základ × sazba: haléřové rozdíly (zaokrouhlení po řádcích)
+const TOLERANCE_ZAOKROUHLENI = 0.50;  // základ + DPH × částka: zaokrouhlení na celé Kč (hotovost)
+const RE_UPOZORNENI_DPH = /^(Rozpis DPH \(|DPH \d+ % (neodpovídá|na dokladu)|Základ \+ DPH|Chybí (DPH|základ DPH) \d+ %|AI: DPH \d+ % dopočítaná)/;
+
+/**
+ * Kontrola rozpisu DPH. Pravidla:
+ *  1. U každé sazby musí DPH odpovídat základu (základ × sazba, tolerance TOLERANCE_DPH).
+ *  2. Součet základů a DPH smí být od částky jinak nejvýš o zaokrouhlení na celé Kč (TOLERANCE_ZAOKROUHLENI).
+ *  3. Chybí-li jen výše DPH a dopočítaná daň na částku sedí, doplní se (jen informace, ne upozornění).
+ * o = { z21, d21, z12, d12, z0 } (čísla nebo ''), dopočítanou daň zapíše přímo do o. Vrací { texty, problem }.
+ */
+function kontrolaRozpisuDph_(o, castka) {
+  const r2 = x => Math.round(x * 100) / 100, cislo = x => typeof x === 'number';
+  const sazby = [[21, 'z21', 'd21'], [12, 'z12', 'd12']];
+  const v = { texty: [], problem: false };
+  const chyba = t => { v.texty.push(t); v.problem = true; };
+  if (![o.z21, o.d21, o.z12, o.d12, o.z0].some(cislo)) return v;   // doklad rozpis neuvádí
+  const chybi = sazby.filter(([s, z, d]) => cislo(o[z]) && Math.abs(o[z] * s / 100) > TOLERANCE_DPH && !o[d]);
+  const soucet = dopocet => r2(sazby.reduce((a, [, z, d]) => a + (Number(o[z]) || 0) + (Number(o[d]) || 0), Number(o.z0) || 0) +
+    (dopocet ? chybi.reduce((a, [s, z]) => a + r2(o[z] * s / 100), 0) : 0));
+  const sedi = x => Math.abs(x - castka) <= TOLERANCE_ZAOKROUHLENI + 0.005;
+  if (chybi.length) {
+    if (cislo(castka) && sedi(soucet(true))) {
+      chybi.forEach(([s, z, d]) => { o[d] = r2(o[z] * s / 100); v.texty.push('AI: DPH ' + s + ' % dopočítaná ze základu'); });
+    } else chybi.forEach(([s, z]) => chyba('Chybí DPH ' + s + ' % (základ ' + castkaText_(o[z]) + (cislo(castka) ? ', částka ' + castkaText_(castka) : '') + ')'));
+  }
+  let neuplny = v.problem;
+  sazby.forEach(([s, z, d]) => {
+    if (!cislo(o[d]) || !o[d]) return;
+    if (!cislo(o[z]) || !o[z]) { if (Math.abs(o[d]) > TOLERANCE_DPH) { chyba('Chybí základ DPH ' + s + ' % (DPH ' + castkaText_(o[d]) + ')'); neuplny = true; } return; }
+    const ma = r2(o[z] * s / 100);
+    if (Math.abs(o[d] - ma) > TOLERANCE_DPH + 0.005) chyba('DPH ' + s + ' % neodpovídá základu ' + castkaText_(o[z]) + ' (na dokladu ' + castkaText_(o[d]) + ', má být ' + castkaText_(ma) + ')');
+  });
+  if (!neuplny && cislo(castka) && !sedi(soucet(false))) chyba('Základ + DPH (' + castkaText_(soucet(false)) + ') nesedí na částku ' + castkaText_(castka));
+  return v;
+}
+
+/** Znovu zkontroluje rozpis DPH uloženého dokladu (po opravě částky, po změně pravidel) a upraví jeho upozornění. */
+function prekontrolujDphRadku_(r) {
+  if (r[DK.PDP - 1] || /Sazba DPH .* – ověřit/.test(String(r[DK.UPOZORNENI - 1] || ''))) return;
+  const o = { z21: r[DK.ZAKLAD21 - 1], d21: r[DK.DPH21 - 1], z12: r[DK.ZAKLAD12 - 1], d12: r[DK.DPH12 - 1], z0: r[DK.ZAKLAD0 - 1] };
+  const k = kontrolaRozpisuDph_(o, r[DK.CASTKA - 1]);
+  r[DK.DPH21 - 1] = o.d21; r[DK.DPH12 - 1] = o.d12;
+  const puvodni = String(r[DK.UPOZORNENI - 1] || '');
+  if (/^Vyřešeno: /.test(puvodni)) return;
+  const stare = puvodni.split('; ').filter(Boolean);
+  const dopocet = stare.filter(t => /^AI: DPH \d+ % dopočítaná/.test(t) && !k.problem);   // informace o dopočtu zůstává
+  const texty = stare.filter(t => !RE_UPOZORNENI_DPH.test(t));
+  dopocet.concat(k.texty).forEach(t => { if (texty.indexOf(t) < 0) texty.push(t); });
+  r[DK.UPOZORNENI - 1] = texty.join('; ');
+}
+
+/** Součet základů daně z řádku / rozpisu, nebo null, když rozpis není. */
+function soucetZakladu_(hodnoty) {
+  const c = hodnoty.filter(x => typeof x === 'number');
+  return c.length ? c.reduce((a, b) => a + b, 0) : null;
+}
+
+/** Součet položek sedí: na částku, nebo (ceny položek bez DPH) na základ daně / částku bez DPH 21 či 12 %. Tolerance 1 Kč. */
+function polozkySedi_(soucet, castka, zaklad) {
+  const bezDph = typeof zaklad === 'number' ? [zaklad] : [castka / 1.21, castka / 1.12];
+  return [castka].concat(bezDph).some(c => Math.abs(soucet - c) <= 1.005);
 }
 
 /** Účet dodavatele: český tvar [předčíslí-]číslo/kód banky, jinak IBAN (pro QR platbu). */
@@ -367,6 +430,7 @@ const AI_POKYN = [
   'Vytěž z něj údaje. Nic si nevymýšlej: co na dokladu není nebo nejde přečíst, vrať jako prázdný text nebo null.',
   'castka je vždy celková částka vč. DPH. Čísla piš jako čísla s desetinnou tečkou.',
   'dph = rozpis DPH přesně podle dokladu: pro každou sazbu jeden řádek {sazba (21, 12 nebo 0), zaklad = základ daně, dan = výše DPH}.',
+  'U sazby 21 a 12 uveď vždy zaklad i dan, když jsou na dokladu (dan bývá ve sloupci DPH vedle základu). zaklad je bez DPH, dan je jen daň. Řádek Zaokrouhlení do dph nepatří.',
   'Plnění osvobozené nebo bez DPH = sazba 0, dan 0. Když doklad rozpis DPH neuvádí (neplátce, paragon bez rozpisu), vrať prázdné pole. Nic nedopočítávej.',
   'pdp = true, když je doklad v režimu přenesené daňové povinnosti (tuzemský reverse charge, § 92a–92e zákona o DPH, typicky stavební a montážní práce):',
   'na dokladu je např. „daň odvede zákazník“, „přenesená daňová povinnost“, „režim přenesení daňové povinnosti“, „§ 92e“, „reverse charge“ a DPH na něm není vyčíslena.',
@@ -390,6 +454,7 @@ const AI_POKYN = [
   'smlouva = true, když je dokument smlouva, dodatek ke smlouvě nebo objednávka potvrzená oběma stranami.',
   'podpis = jen u smlouvy: ano = podepsaná oběma stranami (i elektronicky), ne = chybí podpis některé strany; u ostatních neuvedeno.',
   'popis = stručně česky, co bylo koupeno (max 10 slov). castka = celková částka k úhradě vč. DPH. mena = ISO kód měny (Kč = CZK, € = EUR).',
+  'Když je na dokladu řádek Zaokrouhlení, castka = částka po zaokrouhlení (skutečně zaplacená, např. 853,05 a zaokrouhlení −0,05 → 853).',
   'uhrada: hotove / kartou / prevodem / neuvedeno.',
   'polozky = jednotlivé řádky dokladu (nejvýš 40); cena = cena řádku celkem vč. DPH.',
   'citelnost: dobra = vše jasně čitelné; zhorsena = některé údaje se čtou špatně; spatna = hlavní údaje (částka, datum, dodavatel) nejdou spolehlivě přečíst.',
@@ -413,7 +478,7 @@ const AI_SCHEMA = {
     podpis: { type: 'STRING', enum: ['ano', 'ne', 'neuvedeno'] },
     cislo: { type: 'STRING' }, vs: { type: 'STRING' }, popis: { type: 'STRING' },
     dph: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-      sazba: { type: 'NUMBER' }, zaklad: { type: 'NUMBER', nullable: true }, dan: { type: 'NUMBER', nullable: true } }, required: ['sazba'] } },
+      sazba: { type: 'NUMBER' }, zaklad: { type: 'NUMBER', nullable: true }, dan: { type: 'NUMBER', nullable: true } }, required: ['sazba', 'zaklad', 'dan'] } },
     ucet: { type: 'STRING' }, iban: { type: 'STRING' },
     pdp: { type: 'BOOLEAN' }, pdp_sazba: { type: 'NUMBER', nullable: true },
     castka: { type: 'NUMBER', nullable: true }, mena: { type: 'STRING' },
@@ -513,7 +578,7 @@ function kontrolaDokladu_(v, data, index, org) {
   const ceny = (v.polozky || []).map(p => p && p.cena).filter(c => typeof c === 'number');
   if (typeof v.castka === 'number' && ceny.length >= 2) {
     const soucet = ceny.reduce((a, b) => a + b, 0);
-    if (Math.abs(soucet - v.castka) > 1) oranzova('Součet položek (' + soucet.toFixed(2) + ') nesedí na celkovou částku');
+    if (!polozkySedi_(soucet, v.castka, soucetZakladu_((v.dph || []).map(x => x && x.zaklad)))) oranzova('Součet položek (' + soucet.toFixed(2) + ') nesedí na celkovou částku');
   }
   if (v.druh === 'jine' && v.smlouva !== true) oranzova('Nezařazený druh dokladu');
   kontrolaNalezitosti_(v, org, cervena, oranzova);
@@ -945,6 +1010,10 @@ function prepocitejUpozorneni_(r, p) {
   if (p.castka !== undefined) {
     pryc(/^(Chybí částka|Součet položek .*)$/);
     if (typeof r[DK.CASTKA - 1] !== 'number') texty.push('Chybí částka');
+  }
+  if (p.castka !== undefined || p.pdp !== undefined) {   // rozpis DPH proti opravené částce
+    if (r[DK.PDP - 1]) pryc(RE_UPOZORNENI_DPH);
+    else { r[DK.UPOZORNENI - 1] = texty.join('; '); prekontrolujDphRadku_(r); texty = String(r[DK.UPOZORNENI - 1]).split('; ').filter(Boolean); }
   }
   if (p.druh !== undefined && p.druh !== 'jine') pryc(/^Nezařazený druh dokladu$/);
   const cervene = /^(Špatně čitelné|Chybí částka|Chybí datum|Na fotce je víc dokladů|Doklad je vystavený na jiné IČO)/;
@@ -1384,7 +1453,7 @@ function smazatDoklady_(doklady, podminka) {
 function migrace_(ss) {
   const props = PropertiesService.getScriptProperties();
   const verze = Number(props.getProperty('MIGRACE') || 0);
-  if (verze >= 4) return;
+  if (verze >= 5) return;
   const dk = pripravListDoklady_(ss);
   if (verze < 1 && dk.getLastRow() > 1) {
     const rozsah = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length);
@@ -1433,4 +1502,29 @@ function migrace_(ss) {
     if (zmena) rozsah.setValues(data);
   }
   props.setProperty('MIGRACE', '4');
+  // 5: nová pravidla kontroly DPH a součtu položek – plané poplachy u už zpracovaných dokladů zmizí (zaúčtované se nemění)
+  if (verze < 5 && dk.getLastRow() > 1) {
+    const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
+    let zmena = false;
+    data.forEach((r, i) => {
+      if (!r[DK.DOKLAD - 1] || String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.ZAUCTOVANO - 1]) return;
+      const sloupce = [DK.UPOZORNENI, DK.ZAVAZNOST, DK.DPH21, DK.DPH12];
+      const pred = sloupce.map(c => r[c - 1]);
+      prekontrolujDphRadku_(r);
+      // Už schválenému dokladu bez upozornění na DPH se nové nepřidává
+      if (r[DK.KONTROLA - 1] === 'Zkontrolováno' && !String(pred[0]).split('; ').some(t => RE_UPOZORNENI_DPH.test(t))) r[DK.UPOZORNENI - 1] = pred[0];
+      if (!/^Vyřešeno: /.test(String(r[DK.UPOZORNENI - 1] || ''))) {
+        r[DK.UPOZORNENI - 1] = String(r[DK.UPOZORNENI - 1] || '').split('; ').filter(t => {
+          const m = /^Součet položek \((-?[\d.]+)\)/.exec(t);
+          return t && !(m && typeof r[DK.CASTKA - 1] === 'number' && polozkySedi_(Number(m[1]), r[DK.CASTKA - 1], soucetZakladu_([DK.ZAKLAD21, DK.ZAKLAD12, DK.ZAKLAD0].map(c => r[c - 1]))));
+        }).join('; ');
+        // Závažnost se přepočítá jen u dokladů, kterým se upozornění změnilo (vrácené zůstávají červené)
+        if (String(r[DK.UPOZORNENI - 1]) !== String(pred[0]) && r[DK.KONTROLA - 1] !== 'Vráceno') prepocitejUpozorneni_(r, {});
+      }
+      if (sloupce.some((c, k) => r[c - 1] !== pred[k])) zmena = true;
+      sloupce.forEach((c, k) => { if (r[c - 1] !== pred[k]) dk.getRange(i + 2, c).setValue(r[c - 1]); });
+    });
+    if (zmena) mesiceZastarale_();
+  }
+  props.setProperty('MIGRACE', '5');
 }
