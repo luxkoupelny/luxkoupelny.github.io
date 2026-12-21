@@ -211,6 +211,12 @@
           <option value="ceka">Ještě nezpracované</option>
         </select>
         <select id="zakazka" autocomplete="off" hidden><option value="">Všechny zakázky</option></select>
+        <select id="razeni" autocomplete="off" title="Řazení dokladů">
+          <option value="datum-">⇅ Datum, nové</option>
+          <option value="datum+">⇅ Datum, staré</option>
+          <option value="prijato-">⇅ Přijetí, nové</option>
+          <option value="prijato+">⇅ Přijetí, staré</option>
+        </select>
         <input type="search" id="hledat" placeholder="Hledat (číslo, dodavatel…)">
       </div>
       <div class="legenda">
@@ -295,6 +301,8 @@ if (!p.s || !p.u) {
   $('exPokladna').addEventListener('input', () => { localStorage.setItem('lux-pokladna', $('exPokladna').value.trim()); souhrnExportu(); });
   $('exStahnout').onclick = ev => stahnoutExport(ev.target);
   ['obdobi', 'druh', 'hledat', 'zakazka'].forEach(id => $(id).addEventListener('input', vykresli));
+  $('razeni').value = localStorage.getItem('lux_razeni') || 'prijato-';
+  $('razeni').addEventListener('input', () => { localStorage.setItem('lux_razeni', $('razeni').value); vykresli(); });
   $('kdo').addEventListener('input', () => { $('kdo').dataset.vybrano = $('kdo').value; vykresli(); });
   // Odesílatelé: správa lidí, ne doklady → tlačítko nahoře u účetní jednotky; druhé klepnutí vrátí na doklady
   $('odesBtn').onclick = () => {
@@ -504,9 +512,17 @@ function vykresli() {
   $('blokOznameni').hidden = rezim !== 'faktury';
   const s = $('seznam'); s.innerHTML = '';
   if (rezim === 'platby') { vykresliPlatby(s); vykresliKontrolu(); vykresliMesice(); vykresliOznameni(); vykresliOdesilatele(); return; }
+  // Řazení podle volby nahoře (výchozí: přijetí, nejnovější nahoře)
+  const razeni = $('razeni').value || 'prijato-', smer = razeni.slice(-1) === '+' ? -1 : 1;
+  const poradi = new Map(data.doklady.map((d, i) => [d, i]));   // ze serveru: nejnověji přijaté první
+  const zprac = d => !!(d.z && d.z.datum);
+  const datum = d => (d.z && d.z.datum) || d.den;
+  if (razeni.indexOf('prijato') === 0) vyber.sort((a, b) => smer * (poradi.get(a) - poradi.get(b)));
+  else vyber.sort((a, b) => smer * (datum(b).localeCompare(datum(a)) || poradi.get(a) - poradi.get(b)));
   let den = '';
   vyber.forEach(d => {
-    if (d.den !== den) { den = d.den; const h = document.createElement('div'); h.className = 'den'; h.textContent = 'Přijato ' + dt(den); s.append(h); }
+    const nadpis = razeni.indexOf('prijato') === 0 ? 'Přijato ' + dt(d.den) : (zprac(d) ? 'Datum dokladu ' : 'Přijato ') + dt(datum(d));
+    if (nadpis !== den) { den = nadpis; const h = document.createElement('div'); h.className = 'den'; h.textContent = nadpis; s.append(h); }
     s.append(radekDokladu(d));
   });
   if (!vyber.length) s.innerHTML = '<p class="rada">V tomto výběru nejsou žádné doklady.</p>';
