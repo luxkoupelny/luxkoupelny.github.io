@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 22:10 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-21 22:10';
+// VERZE 2026-12-21 22:20 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-21 22:20';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -224,7 +224,9 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   }
   v.otisk = otiskSouboru_(id);
   r[DK.OTISK - 1] = v.otisk;
-  const kontroly = kontrolaDokladu_(v, data, radek - 2, organizaceOdesilatele_(ss, r[DK.KDO - 1]));
+  const org = organizaceOdesilatele_(ss, r[DK.KDO - 1]);
+  prohodRoleOdpadu_(v, org);
+  const kontroly = kontrolaDokladu_(v, data, radek - 2, org);
   const prev = String(r[DK.UPOZORNENI - 1] || '');
   if (prev && prev.indexOf('Nezpracováno') !== 0) kontroly.texty.unshift(prev);
 
@@ -269,7 +271,7 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   const pdp = v.pdp === true;
   nastav(DK.PDP, pdp ? ([21, 12].indexOf(v.pdp_sazba) >= 0 ? v.pdp_sazba : 21) : '');
   const roz = pdp ? Object.assign(rozpisDph_([]), { z0: typeof v.castka === 'number' ? v.castka : '' }) : rozpisDph_(v.dph);
-  const kontrolaDph = pdp || roz.jina ? { texty: [], problem: false } : kontrolaRozpisuDph_(roz, v.castka);   // případně doplní chybějící DPH do roz
+  const kontrolaDph = pdp || roz.jina ? { texty: [], problem: false } : kontrolaRozpisuDph_(roz, v.castka, v.mena);   // případně doplní chybějící DPH do roz
   [[DK.ZAKLAD21, roz.z21], [DK.DPH21, roz.d21], [DK.ZAKLAD12, roz.z12], [DK.DPH12, roz.d12], [DK.ZAKLAD0, roz.z0]].forEach(([sl, h]) => nastav(sl, h));
   nastav(DK.UCET, ucetDodavatele_(v.ucet, v.iban));
   // Účet z faktury s chybným kontrolním součtem nebo neznámou bankou = ověřit (AI mohla špatně přečíst číslice)
@@ -328,6 +330,13 @@ function rozpisDph_(dph) {
 /** Částka do upozornění: 1425.87 → 1425,87 */
 function castkaText_(n) { return Number(n).toFixed(2).replace('.', ','); }
 
+/** Informace o dopočítané DPH i s rozdílem mezi (základ + DPH) a částkou dokladu, ať je vidět, zda se tím zabývat. */
+function textDopoctu_(sazba, o, castka, mena) {
+  const soucet = ['z21', 'd21', 'z12', 'd12', 'z0'].reduce((a, k) => a + (Number(o[k]) || 0), 0);
+  const kod = menaKod_(mena);
+  return 'AI: DPH ' + sazba + ' % dopočítaná ze základu, rozdíl ' + castkaText_(Math.abs(Math.round((castka - soucet) * 100) / 100)) + ' ' + (kod === 'CZK' ? 'Kč' : kod);
+}
+
 const TOLERANCE_DPH = 0.10;           // DPH × základ × sazba: haléřové rozdíly (zaokrouhlení po řádcích)
 const TOLERANCE_ZAOKROUHLENI = 0.50;  // základ + DPH × částka: zaokrouhlení na celé Kč (hotovost)
 const RE_UPOZORNENI_DPH = /^(Rozpis DPH \(|DPH \d+ % (neodpovídá|na dokladu)|Základ \+ DPH|Chybí (DPH|základ DPH) \d+ %|AI: DPH \d+ % dopočítaná)/;
@@ -339,7 +348,7 @@ const RE_UPOZORNENI_DPH = /^(Rozpis DPH \(|DPH \d+ % (neodpovídá|na dokladu)|Z
  *  3. Chybí-li jen výše DPH a dopočítaná daň na částku sedí, doplní se (jen informace, ne upozornění).
  * o = { z21, d21, z12, d12, z0 } (čísla nebo ''), dopočítanou daň zapíše přímo do o. Vrací { texty, problem }.
  */
-function kontrolaRozpisuDph_(o, castka) {
+function kontrolaRozpisuDph_(o, castka, mena) {
   const r2 = x => Math.round(x * 100) / 100, cislo = x => typeof x === 'number';
   const sazby = [[21, 'z21', 'd21'], [12, 'z12', 'd12']];
   const v = { texty: [], problem: false };
@@ -351,7 +360,8 @@ function kontrolaRozpisuDph_(o, castka) {
   const sedi = x => Math.abs(x - castka) <= TOLERANCE_ZAOKROUHLENI + 0.005;
   if (chybi.length) {
     if (cislo(castka) && sedi(soucet(true))) {
-      chybi.forEach(([s, z, d]) => { o[d] = r2(o[z] * s / 100); v.texty.push('AI: DPH ' + s + ' % dopočítaná ze základu'); });
+      chybi.forEach(([s, z, d]) => { o[d] = r2(o[z] * s / 100); });
+      chybi.forEach(([s]) => { v.texty.push(textDopoctu_(s, o, castka, mena)); });
     } else chybi.forEach(([s, z]) => chyba('Chybí DPH ' + s + ' % (základ ' + castkaText_(o[z]) + (cislo(castka) ? ', částka ' + castkaText_(castka) : '') + ')'));
   }
   let neuplny = v.problem;
@@ -369,12 +379,14 @@ function kontrolaRozpisuDph_(o, castka) {
 function prekontrolujDphRadku_(r) {
   if (r[DK.PDP - 1] || /Sazba DPH .* – ověřit/.test(String(r[DK.UPOZORNENI - 1] || ''))) return;
   const o = { z21: r[DK.ZAKLAD21 - 1], d21: r[DK.DPH21 - 1], z12: r[DK.ZAKLAD12 - 1], d12: r[DK.DPH12 - 1], z0: r[DK.ZAKLAD0 - 1] };
-  const k = kontrolaRozpisuDph_(o, r[DK.CASTKA - 1]);
+  const k = kontrolaRozpisuDph_(o, r[DK.CASTKA - 1], r[DK.MENA - 1]);
   r[DK.DPH21 - 1] = o.d21; r[DK.DPH12 - 1] = o.d12;
   const puvodni = String(r[DK.UPOZORNENI - 1] || '');
   if (/^Vyřešeno: /.test(puvodni)) return;
   const stare = puvodni.split('; ').filter(Boolean);
-  const dopocet = stare.filter(t => /^AI: DPH \d+ % dopočítaná/.test(t) && !k.problem);   // informace o dopočtu zůstává
+  // Informace o dopočtu zůstává, jen s aktuálním rozdílem
+  const dopocet = k.problem ? [] : stare.map(t => /^AI: DPH (\d+) % dopočítaná/.exec(t)).filter(Boolean)
+    .map(m => textDopoctu_(Number(m[1]), o, r[DK.CASTKA - 1], r[DK.MENA - 1]));
   const texty = stare.filter(t => !RE_UPOZORNENI_DPH.test(t));
   dopocet.concat(k.texty).forEach(t => { if (texty.indexOf(t) < 0) texty.push(t); });
   r[DK.UPOZORNENI - 1] = texty.join('; ');
@@ -450,6 +462,8 @@ const AI_POKYN = [
   'dodavatel_adresa = sídlo dodavatele, jak je na dokladu; dodavatel_dic = DIČ dodavatele (např. CZ12345678), jen když je uvedené.',
   'odberatel = název odběratele (kupující, objednatel, pro koho je doklad vystavený, u smlouvy druhá smluvní strana), odberatel_ico = jeho IČO,',
   'odberatel_adresa = jeho sídlo, jak je na dokladu. Když odběratel na dokladu není, nech prázdné. Nezaměňuj dodavatele a odběratele.',
+  'Příjemka odpadu / doklad o převzetí odpadu / vážní lístek (sběrný dvůr, skládka, recyklace) má role obráceně: „Odběratel odpadu“ (kdo odpad převzal a peníze inkasuje) je dodavatel služby,',
+  'tedy patří do dodavatel, ico, dodavatel_adresa a dodavatel_dic; „Dodavatel“ / „Původce odpadu“ (kdo odpad přivezl a platí) patří do odberatel. U takového dokladu prijemka_odpadu = true, jinak false.',
   'duzp = datum uskutečnění zdanitelného plnění (DUZP), jen když je uvedené, RRRR-MM-DD. dph_uvedeno = true, když doklad uvádí sazbu a výši DPH.',
   'smlouva = true, když je dokument smlouva, dodatek ke smlouvě nebo objednávka potvrzená oběma stranami.',
   'podpis = jen u smlouvy: ano = podepsaná oběma stranami (i elektronicky), ne = chybí podpis některé strany; u ostatních neuvedeno.',
@@ -474,7 +488,7 @@ const AI_SCHEMA = {
     datum: { type: 'STRING' }, splatnost: { type: 'STRING' }, dodavatel: { type: 'STRING' }, ico: { type: 'STRING' },
     dodavatel_adresa: { type: 'STRING' }, dodavatel_dic: { type: 'STRING' },
     odberatel: { type: 'STRING' }, odberatel_ico: { type: 'STRING' }, odberatel_adresa: { type: 'STRING' },
-    duzp: { type: 'STRING' }, dph_uvedeno: { type: 'BOOLEAN' }, smlouva: { type: 'BOOLEAN' }, vyber_hotovosti: { type: 'BOOLEAN' },
+    duzp: { type: 'STRING' }, dph_uvedeno: { type: 'BOOLEAN' }, smlouva: { type: 'BOOLEAN' }, vyber_hotovosti: { type: 'BOOLEAN' }, prijemka_odpadu: { type: 'BOOLEAN' },
     podpis: { type: 'STRING', enum: ['ano', 'ne', 'neuvedeno'] },
     cislo: { type: 'STRING' }, vs: { type: 'STRING' }, popis: { type: 'STRING' },
     dph: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
@@ -494,7 +508,7 @@ const AI_SCHEMA = {
       ramecek: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['horni_okraj', 'ramecek'] } },
   },
   required: ['druh', 'datum', 'dodavatel', 'castka', 'citelnost', 'jistota', 'stranky'],
-  propertyOrdering: ['vyber_hotovosti', 'druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
+  propertyOrdering: ['vyber_hotovosti', 'prijemka_odpadu', 'druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
     'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'dph', 'pdp', 'pdp_sazba', 'ucet', 'iban', 'podpis',
     'polozky', 'citelnost', 'jistota', 'problem', 'pocet_dokladu', 'stranky'],
 };
@@ -633,6 +647,26 @@ function kontrolaNalezitosti_(v, org, cervena, oranzova) {
     if (!datumZTextu_(v.duzp)) oranzova('Chybí datum zdanitelného plnění (DUZP)');
     if (v.dph_uvedeno === false && v.pdp !== true) oranzova('Chybí sazba a výše DPH');
   }
+}
+
+/**
+ * Příjemka odpadu (sběrný dvůr, skládka) má role obráceně: „Odběratel odpadu“ je firma, která službu poskytla a inkasuje,
+ * „Dodavatel“ je ten, kdo odpad přivezl a platí (naše organizace). Pro účetnictví se role prohodí.
+ * Prohazuje se, jen když je jako dodavatel uvedená naše organizace a jako odběratel někdo jiný.
+ * Bez označení od AI (prijemka_odpadu) navíc jen tehdy, když u dodavatele není IČO – vlastní vydané doklady ho mají.
+ */
+function prohodRoleOdpadu_(v, org) {
+  if (!org || !org.ico) return false;
+  const icoD = icoZTextu_(v.ico), icoO = icoZTextu_(v.odberatel_ico);
+  if (!icoO || icoO === org.ico) return false;
+  if (v.prijemka_odpadu !== true && (icoD || !/odpad/i.test(v.popis || ''))) return false;
+  const jmeno = String(v.dodavatel || '').trim();
+  if (icoD ? icoD !== org.ico : !(jmeno && org.nazev && podobnyNazev_(jmeno, org.nazev))) return false;
+  [v.dodavatel, v.odberatel] = [v.odberatel, v.dodavatel];
+  [v.dodavatel_adresa, v.odberatel_adresa] = [v.odberatel_adresa, v.dodavatel_adresa];
+  v.ico = icoO; v.odberatel_ico = icoD;
+  if (String(v.dodavatel_dic || '').replace(/\D/g, '') !== icoO) v.dodavatel_dic = '';   // DIČ patřilo naší organizaci
+  return true;
 }
 
 /** Organizace (škola) odesílatele podle jména, nebo null. */
@@ -1453,7 +1487,7 @@ function smazatDoklady_(doklady, podminka) {
 function migrace_(ss) {
   const props = PropertiesService.getScriptProperties();
   const verze = Number(props.getProperty('MIGRACE') || 0);
-  if (verze >= 5) return;
+  if (verze >= 6) return;
   const dk = pripravListDoklady_(ss);
   if (verze < 1 && dk.getLastRow() > 1) {
     const rozsah = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length);
@@ -1527,4 +1561,31 @@ function migrace_(ss) {
     if (zmena) mesiceZastarale_();
   }
   props.setProperty('MIGRACE', '5');
+  // 6: příjemky odpadu s obrácenými rolemi – prohodit dodavatele a odběratele; k dopočítané DPH doplnit rozdíl (zaúčtované se nemění)
+  if (verze < 6 && dk.getLastRow() > 1) {
+    const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
+    let zmena = false;
+    data.forEach((r, i) => {
+      if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.ZAUCTOVANO - 1]) return;
+      if (/(^|; )AI: DPH \d+ % dopočítaná ze základu(;|$)/.test(String(r[DK.UPOZORNENI - 1]))) {
+        prekontrolujDphRadku_(r);
+        dk.getRange(i + 2, DK.UPOZORNENI).setValue(r[DK.UPOZORNENI - 1]);
+      }
+      const pred = String(r[DK.UPOZORNENI - 1] || '');
+      if (!/jiné IČO odběratele/.test(pred)) return;
+      const v = { popis: r[DK.POPIS - 1], dodavatel: r[DK.DODAVATEL - 1], ico: r[DK.ICO - 1], dodavatel_dic: r[DK.DIC - 1],
+        odberatel: r[DK.ODBERATEL - 1], odberatel_ico: r[DK.ODB_ICO - 1] };
+      if (!prohodRoleOdpadu_(v, organizaceOdesilatele_(ss, r[DK.KDO - 1]))) return;
+      r[DK.DODAVATEL - 1] = v.dodavatel; r[DK.ICO - 1] = v.ico; r[DK.DIC - 1] = v.dodavatel_dic;
+      r[DK.ODBERATEL - 1] = v.odberatel; r[DK.ODB_ICO - 1] = v.odberatel_ico;
+      if (!/^Vyřešeno: /.test(pred)) {
+        r[DK.UPOZORNENI - 1] = pred.split('; ').filter(t => t && !/^(Doklad je vystavený na jiné IČO|(Název|Adresa) odběratele|Chybí (IČO|název|adresa) odběratele)/.test(t)).join('; ');
+        if (r[DK.KONTROLA - 1] !== 'Vráceno') prepocitejUpozorneni_(r, {});
+      }
+      [DK.DODAVATEL, DK.ICO, DK.DIC, DK.ODBERATEL, DK.ODB_ICO, DK.UPOZORNENI, DK.ZAVAZNOST].forEach(c => dk.getRange(i + 2, c).setValue(r[c - 1]));
+      zmena = true;
+    });
+    if (zmena) mesiceZastarale_();
+  }
+  props.setProperty('MIGRACE', '6');
 }
