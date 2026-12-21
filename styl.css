@@ -69,3 +69,12 @@ textarea { min-height: 52px; }
   .karta { border-radius: 0; box-shadow: none; min-height: 100vh; min-height: 100dvh;
            padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
 }
+/* Odesílání: výběr zakázky (velká tlačítka, vybraná zeleně) */
+.zakazka { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 12px; padding: 10px 12px; margin: 12px 0 4px; }
+.zakazka.chybi { background: #fff4d6; border-color: var(--zlata); }
+.zak-nadpis { margin: 0 0 8px; font-size: 1rem; }
+.zak-seznam { display: flex; flex-wrap: wrap; gap: 8px; }
+.zak-volba { font: inherit; font-size: 1.02rem; padding: 12px 14px; border-radius: 10px; border: 2px solid #c9d1da; background: #fff; color: var(--modra); cursor: pointer; text-align: left; flex: 1 1 auto; }
+.zak-volba.vybrana { border-color: #1f7a3a; background: #e8f5eb; color: #1a5e2b; font-weight: 700; }
+.zak-volba.bez { font-size: .9rem; color: var(--seda); }
+.zak-volba.bez.vybrana { color: #1a5e2b; }

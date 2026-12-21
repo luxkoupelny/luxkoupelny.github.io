@@ -55,6 +55,11 @@
 
     <div id="rozpracovano" hidden>
       <div class="stranky" id="stranky"></div>
+      <!-- Zakázka: jen ty, na kterých dotyčný pracuje (nastavuje Kolja na stránce Zakázky) -->
+      <div id="zakBox" class="zakazka" hidden>
+        <p class="zak-nadpis">🏗 <b>Zakázka:</b> <span id="zakPokyn"></span></p>
+        <div id="zakSeznam" class="zak-seznam"></div>
+      </div>
       <!-- Barvy: modrá = stejný doklad, zelená = odeslat a pokračovat, oranžová = odeslat a skončit -->
       <label class="tlacitko velke b-stranka" for="foto">📷 Další stránka TOHOTO dokladu</label>
       <label class="tlacitko velke b-dalsi" for="foto" id="odeslatDalsi">✅ Odeslat a vyfotit další doklad</label>
@@ -94,6 +99,9 @@ let koncept = null;          // rozpracovaný doklad
 const doklady = [];          // odeslané doklady (fronta): {uid, stav, stranky, poznamka, cislo, text, nazev}
 let poradi = 0, bezi = 0, primeOk = true, primeChyby = 0, overeno = null;
 let zmenaKdo = false, novyKdo = false, osoby = [], kdoVPameti = '';   // kdo posílá (osoba napárovaná ke škole)
+let zakazky = null;          // { seznam: [{id, nazev, lide}], vse: [jména] } – zakázky organizace ze serveru
+const KLIC_ZAK = 'lux-zakazka-' + p.k;   // naposledy vybraná zakázka (dělníci bývají na jedné zakázce víc dní)
+const BEZ = { id: 'bez', nazev: 'Bez zakázky (režie, nářadí, palivo…)' };
 const KLIC_KDO = 'lux-posila-' + p.k;
 // Jen přes Wi-Fi: telefon pozná Wi-Fi / mobilní data jen v Chrome na Androidu (iPhone to neumí → volba se nezobrazí)
 const sit = navigator.connection;
@@ -122,7 +130,7 @@ const uschova = (() => {
     });
   };
   const tise = f => f().catch(() => null);
-  const data = d => ({ uid: d.uid, k: p.k, stav: d.stav, poznamka: d.poznamka || '', posila: d.posila || '', vytvoreno: d.vytvoreno,
+  const data = d => ({ uid: d.uid, k: p.k, stav: d.stav, poznamka: d.poznamka || '', posila: d.posila || '', zakazka: d.zakazka || '', vytvoreno: d.vytvoreno,
     stranky: d.stranky.map(s => ({ uid: s.uid, file: s.file, nazev: s.nazev, typ: s.typ, velikost: s.velikost, fileId: s.fileId || '' })) });
   return {
     uloz: d => tise(() => tx('readwrite', s => s.put(data(d)))),
@@ -139,10 +147,10 @@ if (!p.s || !p.k) {
 } else {
   document.getElementById('aplikace').hidden = false;
   const info = JSON.parse(localStorage.getItem('lux-info') || '{}');
-  if (info.k === p.k) { document.getElementById('jmeno').textContent = info.jmeno; maxMb = info.maxMb || maxMb; osoby = info.osoby || []; }
+  if (info.k === p.k) { document.getElementById('jmeno').textContent = info.jmeno; maxMb = info.maxMb || maxMb; osoby = info.osoby || []; zakazky = info.zakazky || null; }
   api(p, { akce: 'odesilatel', k: p.k }).then(d => {
-    document.getElementById('jmeno').textContent = d.jmeno; maxMb = d.maxMb; osoby = d.osoby || []; vykresli();
-    localStorage.setItem('lux-info', JSON.stringify({ k: p.k, jmeno: d.jmeno, maxMb: d.maxMb, osoby }));
+    document.getElementById('jmeno').textContent = d.jmeno; maxMb = d.maxMb; osoby = d.osoby || []; zakazky = d.zakazky || null; vykresli();
+    localStorage.setItem('lux-info', JSON.stringify({ k: p.k, jmeno: d.jmeno, maxMb: d.maxMb, osoby, zakazky }));
   }).catch(e => { if (e.trvala) zprava('chyba', e.message); });
 
   const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&k=' + p.k +
@@ -182,7 +190,7 @@ if (!p.s || !p.k) {
   // Co se minule nestihlo
   uschova.vse().then(ulozene => {
     ulozene.filter(j => j.k === p.k).sort((a, b) => a.vytvoreno - b.vytvoreno).forEach(j => {
-      const d = { uid: j.uid, stav: j.stav, poznamka: j.poznamka, posila: j.posila || '', vytvoreno: j.vytvoreno,
+      const d = { uid: j.uid, stav: j.stav, poznamka: j.poznamka, posila: j.posila || '', zakazka: j.zakazka || '', vytvoreno: j.vytvoreno,
         stranky: j.stranky.map(s => Object.assign({}, s, { stav: s.fileId ? 'ok' : 'ceka', pokus: 0, url: '' })) };
       if (j.stav === 'koncept' && !koncept) { koncept = d; d.stranky.forEach(s => { if (/^image\//.test(s.typ)) s.url = URL.createObjectURL(s.file); }); }
       else { d.stav = 'odeslat'; d.cislo = ++poradi; d.text = 'z minula'; doklady.push(d); }
@@ -212,12 +220,36 @@ function vyberKdo(t) {
 }
 function kdo() { return posila() || kdoVPameti; }
 
+// ---------------------------------------------------------------- zakázka
+/** Zakázky, které smí vybrat ten, kdo posílá (náčelník všechny). Prázdné = zakázky se nepoužívají. */
+function mojeZakazky() {
+  if (!zakazky || !zakazky.seznam || !zakazky.seznam.length) return [];
+  const j = kdo().toLowerCase(), je = l => (l || []).some(x => x.toLowerCase() === j);
+  const moje = je(zakazky.vse) ? zakazky.seznam : zakazky.seznam.filter(z => je(z.lide));
+  return moje.concat([BEZ]);
+}
+function posledniZakazka() { try { return localStorage.getItem(KLIC_ZAK) || ''; } catch (e) { return ''; } }
+/** Výchozí zakázka nového dokladu: naposledy použitá, jediná možná, jinak musí vybrat. */
+function vychoziZakazka() {
+  const v = mojeZakazky();
+  if (!v.length) return '';
+  if (v.some(z => z.id === posledniZakazka())) return posledniZakazka();
+  return v.length <= 2 ? v[0].id : '';   // jediná zakázka (+ „bez zakázky“) → ta
+}
+function vyberZakazku(id) {
+  if (!koncept) return;
+  koncept.zakazka = id; uschova.uloz(koncept);
+  try { localStorage.setItem(KLIC_ZAK, id); } catch (e) { /* nevadí */ }
+  zprava('', ''); vykresli();
+}
+function chybiZakazka() { return !!(koncept && mojeZakazky().length && !mojeZakazky().some(z => z.id === koncept.zakazka)); }
+
 // ---------------------------------------------------------------- doklad v telefonu
 function pridej(ev) {
   zprava('', '');
   for (const file of ev.target.files) {
     if (file.size > maxMb * 1024 * 1024) { zprava('chyba', file.name + ' je větší než ' + maxMb + ' MB.'); continue; }
-    if (!koncept) koncept = { uid: noveUid(), stav: 'koncept', stranky: [], vytvoreno: Date.now() };
+    if (!koncept) koncept = { uid: noveUid(), stav: 'koncept', stranky: [], vytvoreno: Date.now(), zakazka: vychoziZakazka() };
     koncept.stranky.push({ uid: noveUid(), file, nazev: file.name || 'stranka', typ: file.type || '', velikost: file.size,
       url: /^image\//.test(file.type) ? URL.createObjectURL(file) : '', stav: 'ceka', pokus: 0, fileId: '' });
   }
@@ -229,6 +261,7 @@ function pridej(ev) {
 function odesli() {
   if (!koncept || !koncept.stranky.length) return;
   if (!kdo()) { zprava('chyba', 'Nahoře napište své jméno a příjmení, pak doklad odešlete.'); vykresli(); return; }
+  if (chybiZakazka()) { zprava('chyba', 'Vyberte zakázku, ke které doklad patří.'); vykresli(); return; }
   const d = koncept;
   d.poznamka = document.getElementById('poznamka').value;
   d.posila = kdo();
@@ -383,7 +416,7 @@ async function nahrajPresServer(s) {
 async function dokonci(d) {
   d.zapisuje = true; vykresli();
   try {
-    const v = await api(p, { akce: 'hotovo', k: p.k, uid: d.uid, stranky: d.stranky.map(s => s.fileId), poznamka: d.poznamka, posila: d.posila || kdo() });
+    const v = await api(p, { akce: 'hotovo', k: p.k, uid: d.uid, stranky: d.stranky.map(s => s.fileId), poznamka: d.poznamka, posila: d.posila || kdo(), zakazka: d.zakazka || '' });
     d.stav = 'ok'; d.nazev = v.nazev;
     d.stranky.forEach(s => { if (s.url) URL.revokeObjectURL(s.url); s.file = null; });
     uschova.smaz(d.uid);
@@ -449,9 +482,29 @@ function vykresliHned() {
   }
   document.getElementById('zacatek').hidden = n > 0 || zadat;
   document.getElementById('rozpracovano').hidden = n === 0;
-  document.getElementById('odeslat').disabled = zadat;
+  // Zakázka: výběr jen z mých zakázek; dokud není vybraná, odeslat nejde
+  const moje = zadat ? [] : mojeZakazky();
+  if (koncept && moje.length && !moje.some(z => z.id === koncept.zakazka)) koncept.zakazka = vychoziZakazka();
+  const zakChybi = !zadat && chybiZakazka();
+  const zb = document.getElementById('zakBox');
+  zb.hidden = !moje.length || n === 0;
+  zb.classList.toggle('chybi', zakChybi);
+  if (moje.length && n) {
+    const vybrana = moje.find(z => z.id === koncept.zakazka);
+    document.getElementById('zakPokyn').textContent = vybrana ? '' : 'vyberte, kam doklad patří';
+    const sez = document.getElementById('zakSeznam'); sez.innerHTML = '';
+    moje.forEach(z => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'zak-volba' + (z.id === koncept.zakazka ? ' vybrana' : '') + (z.id === BEZ.id ? ' bez' : '');
+      b.textContent = (z.id === koncept.zakazka ? '✓ ' : '') + z.nazev;
+      b.onclick = () => vyberZakazku(z.id); sez.append(b);
+    });
+    if (moje.length === 1) document.getElementById('zakPokyn').textContent = 'Kolja vám zatím nepřiřadil žádnou zakázku.';
+  }
+  const zamknout = zadat || zakChybi;
+  document.getElementById('odeslat').disabled = zamknout;
   const dalsi = document.getElementById('odeslatDalsi');
-  dalsi.style.pointerEvents = zadat ? 'none' : ''; dalsi.style.opacity = zadat ? '.5' : '';
+  dalsi.style.pointerEvents = zamknout ? 'none' : ''; dalsi.style.opacity = zamknout ? '.5' : '';
   const box = document.getElementById('stranky');
   box.innerHTML = '';
   (koncept ? koncept.stranky : []).forEach((s, i) => {
@@ -501,7 +554,8 @@ function vykresliHned() {
       if (chybaStr) { d.stav = 'chyba'; t = '⚠️ ' + chybaStr.chyba; }
       else t = d.zapisuje ? '⬆️ zapisuji…' : '⬆️ nahrávám ' + hotovo + '/' + d.stranky.length + (bezici ? ' (' + (bezici.pct || 0) + ' %)' : '') + (d.text ? ', ' + d.text : '');
     }
-    r.append(document.createTextNode('Doklad ' + d.cislo + ' (' + slovoStran(d.stranky.length) + '): ' + t));
+    const zak = d.zakazka && zakazky && (zakazky.seznam || []).concat([BEZ]).find(z => z.id === d.zakazka);
+    r.append(document.createTextNode('Doklad ' + d.cislo + ' (' + slovoStran(d.stranky.length) + (zak ? ', ' + zak.nazev : '') + '): ' + t));
     if (d.stav === 'chyba') {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tlacitko hlavni male'; b.textContent = 'Zkusit znovu';
       b.onclick = () => znovu(d); r.append(b);

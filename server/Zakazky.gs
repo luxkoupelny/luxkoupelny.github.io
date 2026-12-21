@@ -1,0 +1,189 @@
+// VERZE 2026-12-21 11:30 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZAKAZKY = '2026-12-21 11:30';
+/**
+ * LUX Koupelny – Zakazky.gs
+ * ----------------------------------------------------------------------------
+ * Zakázky (pojmenované podle lokality) a kdo na nich pracuje.
+ *
+ *  - Kolja si je spravuje sám na stránce zakazky.html (počítač), odkaz s tokenem KLIENT_TOKEN
+ *    (stejný jako stránka K zaplacení; „Nový odkaz“ ve Správě zneplatní oba).
+ *  - Odesílatel v aplikaci Doklady LUX vidí jen zakázky, ke kterým ho Kolja přiřadil
+ *    (kdo má „Všechny zakázky“, vidí všechny aktivní – náčelník).
+ *  - Ke každému dokladu se uloží ID zakázky (list Příjem, sloupec Zakázka); Doklady účetní ji ukazují a filtrují.
+ *
+ * List „Zakázky“: ID | Název | Aktivní | Kdo na ní pracuje („kód organizace|Jméno Příjmení“, oddělené novým řádkem) | Založeno
+ * Vlastnost ZAKAZKY_VSE: JSON seznam osob („kód|jméno“), které vidí všechny zakázky.
+ */
+
+const LIST_ZAKAZKY = 'Zakázky';
+const ZK = { ID: 1, NAZEV: 2, AKTIVNI: 3, LIDE: 4, ZALOZENO: 5 };
+const ZK_HLAVICKA = ['ID', 'Název zakázky', 'Aktivní', 'Kdo na ní pracuje (kód organizace|jméno)', 'Založeno'];
+const BEZ_ZAKAZKY = 'bez';   // doklad, který k žádné zakázce nepatří (režie, nářadí, palivo…)
+
+function listZakazek_(ss) {
+  ss = ss || SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  let sh = ss.getSheetByName(LIST_ZAKAZKY);
+  if (!sh) {
+    sh = ss.insertSheet(LIST_ZAKAZKY);
+    sh.getRange(1, 1, 1, ZK_HLAVICKA.length).setValues([ZK_HLAVICKA])
+      .setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(ZK.NAZEV, 260); sh.setColumnWidth(ZK.LIDE, 360);
+  }
+  return sh;
+}
+
+/** Všechny zakázky: [{ id, nazev, aktivni, lide: ['kód|jméno'], radek }] v pořadí listu. */
+function nactiZakazky_(ss) {
+  const sh = listZakazek_(ss);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, ZK_HLAVICKA.length).getValues()
+    .map((r, i) => ({ id: String(r[ZK.ID - 1]).trim(), nazev: String(r[ZK.NAZEV - 1]).trim(), aktivni: r[ZK.AKTIVNI - 1] === true,
+      lide: String(r[ZK.LIDE - 1] || '').split('\n').map(x => x.trim()).filter(Boolean), radek: i + 2 }))
+    .filter(z => z.id && z.nazev);
+}
+
+function zakazkyVse_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ZAKAZKY_VSE') || '[]'); } catch (e) { return []; }
+}
+
+/** Názvy zakázek podle ID (i ukončených) – pro Doklady účetní a přehledy. */
+function nazvyZakazek_(ss) {
+  const m = {};
+  try { nactiZakazky_(ss).forEach(z => { m[z.id] = z.nazev; }); } catch (e) { /* bez listu nic */ }
+  return m;
+}
+
+/**
+ * Pro aplikaci odesílání (jedna organizace): aktivní zakázky a kdo z organizace na nich pracuje.
+ * { seznam: [{ id, nazev, lide: ['Jméno Příjmení'] }], vse: ['Jméno Příjmení'] } – telefon si vybere podle toho, kdo posílá.
+ */
+function zakazkyProOdesilatele_(kod) {
+  const pref = kod + '|';
+  const jmena = l => l.filter(x => x.indexOf(pref) === 0).map(x => x.slice(pref.length));
+  const seznam = nactiZakazky_().filter(z => z.aktivni).map(z => ({ id: z.id, nazev: z.nazev, lide: jmena(z.lide) }));
+  return { seznam, vse: jmena(zakazkyVse_()) };
+}
+
+/** ID zakázky z telefonu → hodnota do listu Příjem (neznámou zakázku nezahodí, doklad se musí přijmout vždy). */
+function zakazkaDokladu_(id) {
+  id = String(id || '').trim();
+  if (id === BEZ_ZAKAZKY) return BEZ_ZAKAZKY;
+  return /^Z\d{1,5}$/.test(id) ? id : '';
+}
+
+// ============================================================================
+// API STRÁNKY ZAKÁZKY (zakazky.html, token KLIENT_TOKEN)
+// ============================================================================
+function apiZakazky_(p) {
+  const t = PropertiesService.getScriptProperties().getProperty('KLIENT_TOKEN');
+  if (!t || p.t !== t) throw new Error('Odkaz je neplatný. Požádejte o nový.');
+  const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  if (p.akce !== 'zakazky_prehled') {
+    const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
+    try { upravZakazky_(ss, p); } finally { lock.releaseLock(); }
+  }
+  return prehledZakazek_(ss);
+}
+
+function upravZakazky_(ss, p) {
+  const sh = listZakazek_(ss);
+  const vse = nactiZakazky_(ss);
+  const najdi = () => { const z = vse.find(x => x.id === String(p.id || '')); if (!z) throw new Error('Zakázka nenalezena. Obnovte stránku.'); return z; };
+  const nazev = () => {
+    const n = String(p.nazev || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!n) throw new Error('Zadejte název zakázky (např. lokalitu).');
+    if (vse.some(x => x.id !== p.id && x.nazev.toLowerCase() === n.toLowerCase())) throw new Error('Zakázka „' + n + '“ už existuje.');
+    return n;
+  };
+  const osoba = () => {
+    const o = String(p.osoba || '').trim();
+    if (!/^[a-f0-9]{32}\|.+$/.test(o)) throw new Error('Neznámý odesílatel. Obnovte stránku.');
+    return o;
+  };
+  switch (p.akce) {
+    case 'zakazky_pridat': {
+      const n = nazev();
+      const cislo = vse.reduce((m, z) => Math.max(m, Number(z.id.slice(1)) || 0), 0) + 1;
+      const id = 'Z' + String(cislo).padStart(3, '0');
+      const lide = (p.lide || []).map(String).filter(x => /^[a-f0-9]{32}\|.+$/.test(x)).slice(0, 100);
+      const r = Math.max(sh.getLastRow() + 1, 2);
+      sh.getRange(r, 1, 1, ZK_HLAVICKA.length).setValues([[id, n, true, lide.join('\n'), new Date()]]);
+      sh.getRange(r, ZK.AKTIVNI).insertCheckboxes().check();
+      return;
+    }
+    case 'zakazky_prejmenovat': { const z = najdi(); sh.getRange(z.radek, ZK.NAZEV).setValue(nazev()); return; }
+    case 'zakazky_aktivni': { const z = najdi(); sh.getRange(z.radek, ZK.AKTIVNI).insertCheckboxes().setValue(!!p.aktivni); return; }
+    case 'zakazky_smazat': {
+      // Smazat jde jen zakázku bez dokladů (jinak ukončit)
+      const z = najdi();
+      if (pocetDokladuZakazek_(ss)[z.id]) throw new Error('Zakázka už má doklady – nejde smazat, jen ukončit.');
+      sh.deleteRow(z.radek);
+      return;
+    }
+    case 'zakazky_prirazeni': {
+      const z = najdi(), o = osoba();
+      const lide = z.lide.filter(x => x !== o);
+      if (p.ano) lide.push(o);
+      sh.getRange(z.radek, ZK.LIDE).setValue(lide.join('\n'));
+      return;
+    }
+    case 'zakazky_vse': {
+      const o = osoba();
+      const l = zakazkyVse_().filter(x => x !== o);
+      if (p.ano) l.push(o);
+      PropertiesService.getScriptProperties().setProperty('ZAKAZKY_VSE', JSON.stringify(l));
+      return;
+    }
+  }
+  throw new Error('Neznámá akce.');
+}
+
+/** Počet dokladů podle zakázky (list Příjem). */
+function pocetDokladuZakazek_(ss) {
+  const pocty = {};
+  const pr = ss.getSheetByName(LIST_PRIJEM);
+  if (!pr || pr.getLastRow() < 2 || pr.getLastColumn() < PR.ZAKAZKA) return pocty;
+  pr.getRange(2, PR.ZAKAZKA, pr.getLastRow() - 1, 1).getValues().forEach(r => {
+    const id = String(r[0] || '').trim();
+    if (id) pocty[id] = (pocty[id] || 0) + 1;
+  });
+  return pocty;
+}
+
+/** Vše pro stránku Zakázky: zakázky, lidé (po organizacích) a kdo vidí všechny. */
+function prehledZakazek_(ss) {
+  const pocty = pocetDokladuZakazek_(ss);
+  const zakazky = nactiZakazky_(ss).map(z => ({ id: z.id, nazev: z.nazev, aktivni: z.aktivni, lide: z.lide, doklady: pocty[z.id] || 0 }));
+  const sh = ss.getSheetByName(LIST_ODESILATELE);
+  const organizace = !sh || sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, OD_HLAVICKA.length).getValues()
+    .filter(r => String(r[OD.JMENO - 1]).trim() && r[OD.KOD - 1] && r[OD.AKTIVNI - 1] === true)
+    .map(r => ({ k: String(r[OD.KOD - 1]), jmeno: String(r[OD.JMENO - 1]).trim(), osoby: rozdelOsoby_(r[OD.OSOBY - 1]) }))
+    .sort((a, b) => a.jmeno.localeCompare(b.jmeno, 'cs'));
+  return { zakazky, organizace, vse: zakazkyVse_(), bez: pocty[BEZ_ZAKAZKY] || 0 };
+}
+
+// ============================================================================
+// SPRÁVA: odkaz na stránku Zakázky pro Kolju
+// ============================================================================
+function odkazZakazek_() {
+  const o = typeof odkazKlienta_ === 'function' ? odkazKlienta_() : '';   // Platby.gs (token KLIENT_TOKEN)
+  return o ? o.replace('platby.html?', 'zakazky.html?') : '';
+}
+
+function spravaZakazky_(p) {
+  if (p.akce !== 'sprava_zakazky_odkaz') throw new Error('Neznámá akce.');
+  const email = PropertiesService.getScriptProperties().getProperty('KLIENT_EMAIL');
+  if (!email) throw new Error('Nejdřív uložte e-mail Kolji (Nastavení → Platby k úhradě – Kolja).');
+  const odkaz = odkazZakazek_();
+  if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do Správy.');
+  const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:600px">' +
+    '<p>Ahoj Koljo,</p><p>tady je odkaz na stránku <b>Zakázky</b>. Založíš si v ní zakázky (pojmenuj je podle lokality) a zaškrtneš, kdo na které pracuje. ' +
+    'Každý odesílatel pak v aplikaci Doklady LUX uvidí jen svoje zakázky a u každého dokladu vybere, ke které patří. Ty vidíš všechny.</p>' +
+    '<p><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít Zakázky</a></p>' +
+    '<p><b>Nejlépe v počítači</b> (Chrome nebo Edge). Ikonou <b>Instalovat</b> vpravo v adresním řádku si ji uložíš jako aplikaci.</p>' +
+    '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>Víťa</p></div>';
+  MailApp.sendEmail({ to: email, subject: 'Zakázky – kdo na čem pracuje', htmlBody: html,
+    body: 'Ahoj Koljo,\ntady je odkaz na stránku Zakázky (nejlépe v počítači): ' + odkaz + '\n\nDíky\nVíťa', name: 'LUX Koupelny' });
+  return { hlaska: 'Odkaz na Zakázky odeslán na ' + email + '.' };
+}

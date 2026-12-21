@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 09:26 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-21 09:26';
+// VERZE 2026-12-21 11:30 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-21 11:30';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -32,9 +32,9 @@ const OD_HLAVICKA = ['Jméno odesílatele', 'Aktivní', 'Osobní odkaz', 'Složk
   'Naposledy odesláno', 'Počet dokladů', 'Poznámka', 'Kód', 'E-mail(y)',
   'IČO organizace', 'Název organizace', 'Sídlo organizace', 'DIČ organizace', 'Osoby (kdo posílá)'];
 // Sloupce listu Příjem
-const PR = { CAS: 1, KDO: 2, DOKLAD: 3, STRAN: 4, NAZEV: 5, KB: 6, POZN: 7, SOUBOR: 8, UID: 9, STAV: 10, STRANKY: 11, POSILA: 12 };
+const PR = { CAS: 1, KDO: 2, DOKLAD: 3, STRAN: 4, NAZEV: 5, KB: 6, POZN: 7, SOUBOR: 8, UID: 9, STAV: 10, STRANKY: 11, POSILA: 12, ZAKAZKA: 13 };
 const PR_HLAVICKA = ['Přijato', 'Odesílatel', 'Doklad', 'Stran', 'Název souboru', 'Velikost (kB)',
-  'Poznámka odesílatele', 'Soubor', 'ID odeslání', 'Stav', 'Soubory stránek', 'Odeslal(a)'];
+  'Poznámka odesílatele', 'Soubor', 'ID odeslání', 'Stav', 'Soubory stránek', 'Odeslal(a)', 'Zakázka'];
 
 // ============================================================================
 // PRVOTNÍ NASTAVENÍ – spustit jednou z editoru: vybrat „nastavit“ → Spustit
@@ -221,6 +221,7 @@ function apiSprava_(p) {
   const sh = listOdesilatelu_();
 
   if (String(p.akce).indexOf('sprava_klient_') === 0) return Object.assign(prehled_(sh), spravaKlient_(p));   // Platby.gs
+  if (String(p.akce).indexOf('sprava_zakazky_') === 0) return Object.assign(prehled_(sh), spravaZakazky_(p));   // Zakazky.gs
   switch (p.akce) {
     case 'sprava_prehled': return prehled_(sh);
     case 'sprava_pridat': {
@@ -360,7 +361,8 @@ function verzeServeru_() {
   return { sprava: typeof VERZE_SPRAVA !== 'undefined' ? VERZE_SPRAVA : '',
     prijem: typeof VERZE_PRIJEM !== 'undefined' ? VERZE_PRIJEM : '',
     zpracovani: typeof VERZE_ZPRACOVANI !== 'undefined' ? VERZE_ZPRACOVANI : '',
-    platby: typeof VERZE_PLATBY !== 'undefined' ? VERZE_PLATBY : '' };
+    platby: typeof VERZE_PLATBY !== 'undefined' ? VERZE_PLATBY : '',
+    zakazky: typeof VERZE_ZAKAZKY !== 'undefined' ? VERZE_ZAKAZKY : '' };
 }
 
 function prehled_(sh) {
@@ -400,7 +402,9 @@ function prehled_(sh) {
   try { const f = korenovaSlozka_(); slozka = { nazev: f.getName(), url: f.getUrl() }; } catch (e) { /* chybí */ }
   let klient = null;
   try { klient = stavKlienta_(); } catch (e) { /* Platby.gs ještě není vložený */ }
-  return { odesilatele, doklady, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ai: stavAi_(), verze: verzeServeru_(), klient };
+  let zakazky = '';
+  try { zakazky = typeof odkazZakazek_ === 'function' ? odkazZakazek_() : ''; } catch (e) { /* Zakazky.gs ještě není vložený */ }
+  return { odesilatele, doklady, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ai: stavAi_(), verze: verzeServeru_(), klient, zakazky };
 }
 
 /** Ruční závazky a potvrzení klienta pro záložku Platby (bez Platby.gs prázdné). */
@@ -559,7 +563,7 @@ function prehledUcetni_() {
       doklady.push({
         den: Utilities.formatDate(d, tz, 'yyyy-MM-dd'), cas: Utilities.formatDate(d, tz, 'H:mm'),
         kdo: String(r[PR.KDO - 1]), posila: String(r[PR.POSILA - 1] || ''), doklad: r[PR.DOKLAD - 1], nazev: r[PR.NAZEV - 1], stran: r[PR.STRAN - 1],
-        url: (z && z.soubor) || r[PR.SOUBOR - 1], pozn: r[PR.POZN - 1], stav: r[PR.STAV - 1] || 'Hotovo', z,
+        url: (z && z.soubor) || r[PR.SOUBOR - 1], pozn: r[PR.POZN - 1], stav: r[PR.STAV - 1] || 'Hotovo', z, zakazka: String(r[PR.ZAKAZKA - 1] || ''),
       });
     });
   }
@@ -567,7 +571,8 @@ function prehledUcetni_() {
   try { const f = korenovaSlozka_(); slozka = { nazev: f.getName(), url: f.getUrl() }; } catch (e) { /* chybí */ }
   const sh = ss.getSheetByName(LIST_ODESILATELE);
   const emaily = emailyOdesilatelu_(ss);
-  return { doklady, slozka, mesice: mesicniSouhrn_(ss), oznameni: historieOznameni_(ss), emaily: Object.keys(emaily),
+  const zakazky = typeof nazvyZakazek_ === 'function' ? nazvyZakazek_(ss) : {};   // Zakazky.gs: ID → název
+  return { doklady, zakazky, slozka, mesice: mesicniSouhrn_(ss), oznameni: historieOznameni_(ss), emaily: Object.keys(emaily),
     ai: !!prop_('GEMINI_KLIC', true), tabulka: sh ? ss.getUrl() : '', organizace: organizaceProUcetni_(sh), zkratky: zkratky_(), upozorneni: upozorneni_(),
     server: { duplicity: prop_('DUPLICITY_STAV', true) || '' }, ...platbyProUcetni_(ss) };
 }
