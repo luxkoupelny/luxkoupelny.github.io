@@ -67,10 +67,10 @@
     @media (max-width: 600px) { .karta { padding: calc(12px + env(safe-area-inset-top)) 10px 16px; } .horni .logo { width: 80px; } }
     /* Počítač: jemnější, drobnější vzhled (mobil beze změny) */
     @media (min-width: 801px) {
-      html { font-size: 13.5px; }
-      .karta { max-width: 1100px; padding: 14px 22px 20px; }
+      html { font-size: 17.5px; }
+      .karta { max-width: 1300px; padding: 16px 26px 22px; }
       .horni { padding-bottom: 8px; margin-bottom: 10px; }
-      .horni .logo { width: 80px; }
+      .horni .logo { width: 100px; }
       .horni h1 { font-size: 1.15rem; }
       .horni .obnovit { font-size: .8rem; padding: 5px 10px; }
       .uvod { font-size: .85rem; margin-bottom: 12px; line-height: 1.45; }
@@ -91,7 +91,7 @@
       .clovek .akce { display: inline; margin-left: 6px; }
       .clovek .akce button { font-size: .7rem; opacity: 0; }
       tr:hover .clovek .akce button, .clovek .akce button[data-potvrdit] { opacity: 1; }
-      .ch { width: 17px; height: 17px; }
+      .ch { width: 22px; height: 22px; }
       tr.org td { font-size: .7rem; padding: 4px 12px; }
       .ukoncene { margin-top: 14px; padding: 6px 12px; font-size: .85rem; border-radius: 10px; }
       .uk .tlacitko.male { font-size: .75rem; padding: 4px 9px; }
@@ -121,7 +121,7 @@
     <div class="nova">
       <label for="novyJmeno">👤 Nový odesílatel</label>
       <input type="text" id="novyJmeno" placeholder="Jméno Příjmení" maxlength="80" autocomplete="off" autocapitalize="words">
-      <input type="email" id="novyEmail" placeholder="E-mail (přijde na něj odkaz)" autocomplete="off">
+      <input type="email" id="novyEmail" placeholder="E-mail" autocomplete="off">
       <select id="novyOrg" hidden></select>
       <button class="tlacitko hlavni" id="pridatClovek">Přidat a poslat odkaz</button>
     </div>
