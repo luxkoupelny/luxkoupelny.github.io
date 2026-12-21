@@ -150,9 +150,9 @@ if (!p.s || !p.k) {
 } else {
   document.getElementById('aplikace').hidden = false;
   const info = JSON.parse(localStorage.getItem('lux-info') || '{}');
-  if (info.k === p.k) { document.getElementById('jmeno').textContent = info.jmeno; document.getElementById('jmenoRadek').hidden = false; maxMb = info.maxMb || maxMb; osoby = info.osoby || []; zakazky = info.zakazky || null; }
+  if (info.k === p.k) { document.getElementById('jmeno').textContent = info.jmeno; maxMb = info.maxMb || maxMb; osoby = info.osoby || []; zakazky = info.zakazky || null; }
   api(p, { akce: 'odesilatel', k: p.k }).then(d => {
-    document.getElementById('jmeno').textContent = d.jmeno; document.getElementById('jmenoRadek').hidden = false; maxMb = d.maxMb; osoby = d.osoby || []; zakazky = d.zakazky || null; vykresli();
+    document.getElementById('jmeno').textContent = d.jmeno; maxMb = d.maxMb; osoby = d.osoby || []; zakazky = d.zakazky || null; vykresli();
     localStorage.setItem('lux-info', JSON.stringify({ k: p.k, jmeno: d.jmeno, maxMb: d.maxMb, osoby, zakazky }));
   }).catch(e => { if (e.trvala) zprava('chyba', e.message); });
 
