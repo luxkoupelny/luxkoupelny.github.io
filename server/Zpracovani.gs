@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 22:45 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-21 22:45';
+// VERZE 2026-12-21 22:55 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-21 22:55';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -330,23 +330,27 @@ function rozpisDph_(dph) {
 /** Částka do upozornění: 1425.87 → 1425,87 */
 function castkaText_(n) { return Number(n).toFixed(2).replace('.', ','); }
 
-/** Informace o dopočítané DPH i s rozdílem mezi (základ + DPH) a částkou dokladu, ať je vidět, zda se tím zabývat. */
-function textDopoctu_(sazba, o, castka, mena) {
-  const soucet = ['z21', 'd21', 'z12', 'd12', 'z0'].reduce((a, k) => a + (Number(o[k]) || 0), 0);
+/** Poznámka „Zaokrouhlení −0,30 Kč“ (částka dokladu minus základ + DPH), nebo '' když doklad zaokrouhlený není. */
+function textZaokrouhleni_(castka, soucet, mena) {
+  const rozdil = Math.round((castka - soucet) * 100) / 100;
+  if (!rozdil || !Number.isInteger(castka)) return '';
   const kod = menaKod_(mena);
-  return 'AI: DPH ' + sazba + ' % dopočítaná ze základu, rozdíl ' + castkaText_(Math.abs(Math.round((castka - soucet) * 100) / 100)) + ' ' + (kod === 'CZK' ? 'Kč' : kod);
+  return 'Zaokrouhlení ' + (rozdil < 0 ? '−' : '+') + castkaText_(Math.abs(rozdil)) + ' ' + (kod === 'CZK' ? 'Kč' : kod);
 }
+/** Texty, které jsou jen poznámka (ℹ️), ne výstraha. */
+const RE_JEN_POZNAMKA = /^(AI: |Zaokrouhlení )/;
 
 const TOLERANCE_DPH = 0.03;           // DPH na dokladu × vypočtená (základ × sazba): nejvýš 3 haléře
 const TOLERANCE_ZAOKROUHLENI = 0.50;  // základ + DPH × částka v celých Kč (zaokrouhlení); u částky s haléři platí TOLERANCE_DPH
-const RE_UPOZORNENI_DPH = /^(Rozpis DPH \(|DPH \d+ % (neodpovídá|na dokladu)|Základ \+ DPH|Chybí (DPH|základ DPH) \d+ %|AI: DPH \d+ % dopočítaná)/;
+const RE_UPOZORNENI_DPH = /^(Rozpis DPH \(|DPH \d+ % (neodpovídá|na dokladu)|Základ \+ DPH|Chybí (DPH|základ DPH) \d+ %|AI: DPH \d+ % dopočítaná|Zaokrouhlení )/;
 
 /**
  * Kontrola rozpisu DPH. Pravidla:
  *  1. U každé sazby musí DPH odpovídat základu (základ × sazba, tolerance TOLERANCE_DPH).
  *  2. Součet základů a DPH smí být od částky jinak nejvýš o zaokrouhlení na celé Kč (TOLERANCE_ZAOKROUHLENI);
  *     částka s haléři zaokrouhlená není, tam platí TOLERANCE_DPH.
- *  3. Chybí-li jen výše DPH a dopočítaná daň na částku sedí, doplní se (jen informace, ne upozornění).
+ *  3. Chybí-li jen výše DPH a dopočítaná daň na částku sedí, tiše se doplní.
+ *  Když vše sedí a rozdíl je jen zaokrouhlení dokladu, vrátí se poznámka „Zaokrouhlení … Kč“, žádná výstraha.
  * o = { z21, d21, z12, d12, z0 } (čísla nebo ''), dopočítanou daň zapíše přímo do o. Vrací { texty, problem }.
  */
 function kontrolaRozpisuDph_(o, castka, mena) {
@@ -363,7 +367,6 @@ function kontrolaRozpisuDph_(o, castka, mena) {
   if (chybi.length) {
     if (cislo(castka) && sedi(soucet(true))) {
       chybi.forEach(([s, z, d]) => { o[d] = r2(o[z] * s / 100); });
-      chybi.forEach(([s]) => { v.texty.push(textDopoctu_(s, o, castka, mena)); });
     } else chybi.forEach(([s, z]) => chyba('Chybí DPH ' + s + ' % (základ ' + castkaText_(o[z]) + (cislo(castka) ? ', částka ' + castkaText_(castka) : '') + ')'));
   }
   let neuplny = v.problem;
@@ -374,6 +377,8 @@ function kontrolaRozpisuDph_(o, castka, mena) {
     if (Math.abs(o[d] - ma) > TOLERANCE_DPH + 0.001) chyba('DPH ' + s + ' % neodpovídá základu ' + castkaText_(o[z]) + ' (na dokladu ' + castkaText_(o[d]) + ', má být ' + castkaText_(ma) + ')');
   });
   if (!neuplny && cislo(castka) && !sedi(soucet(false))) chyba('Základ + DPH (' + castkaText_(soucet(false)) + ') nesedí na částku ' + castkaText_(castka));
+  const zaokr = !v.problem && cislo(castka) ? textZaokrouhleni_(castka, soucet(false), mena) : '';
+  if (zaokr) v.texty.push(zaokr);
   return v;
 }
 
@@ -385,12 +390,7 @@ function prekontrolujDphRadku_(r) {
   r[DK.DPH21 - 1] = o.d21; r[DK.DPH12 - 1] = o.d12;
   const puvodni = String(r[DK.UPOZORNENI - 1] || '');
   if (/^Vyřešeno: /.test(puvodni)) return;
-  const stare = puvodni.split('; ').filter(Boolean);
-  // Informace o dopočtu zůstává, jen s aktuálním rozdílem
-  const dopocet = k.problem ? [] : stare.map(t => /^AI: DPH (\d+) % dopočítaná/.exec(t)).filter(Boolean)
-    .map(m => textDopoctu_(Number(m[1]), o, r[DK.CASTKA - 1], r[DK.MENA - 1]));
-  const texty = stare.filter(t => !RE_UPOZORNENI_DPH.test(t));
-  dopocet.concat(k.texty).forEach(t => { if (texty.indexOf(t) < 0) texty.push(t); });
+  const texty = puvodni.split('; ').filter(t => t && !RE_UPOZORNENI_DPH.test(t)).concat(k.texty);
   r[DK.UPOZORNENI - 1] = texty.join('; ');
 }
 
@@ -1053,7 +1053,7 @@ function prepocitejUpozorneni_(r, p) {
     pryc(/^(Chybí částka|Součet položek .*)$/);
     if (typeof r[DK.CASTKA - 1] !== 'number') texty.push('Chybí částka');
   }
-  if (Array.isArray(p.dph)) pryc(/^(AI: DPH \d+ % dopočítaná|Sazba DPH )/);   // rozpis zadala účetní, dopočet už neplatí
+  if (Array.isArray(p.dph)) pryc(/^Sazba DPH /);   // rozpis zadala účetní
   if (p.castka !== undefined || p.pdp !== undefined || Array.isArray(p.dph)) {   // rozpis DPH proti opravené částce
     if (r[DK.PDP - 1]) pryc(RE_UPOZORNENI_DPH);
     else { r[DK.UPOZORNENI - 1] = texty.join('; '); prekontrolujDphRadku_(r); texty = String(r[DK.UPOZORNENI - 1]).split('; ').filter(Boolean); }
@@ -1061,7 +1061,7 @@ function prepocitejUpozorneni_(r, p) {
   if (p.druh !== undefined && p.druh !== 'jine') pryc(/^Nezařazený druh dokladu$/);
   const cervene = /^(Špatně čitelné|Chybí částka|Chybí datum|Na fotce je víc dokladů|Doklad je vystavený na jiné IČO)/;
   let z = 0;
-  texty.forEach(t => { if (cervene.test(t)) z = 2; else if (!/^AI: /.test(t)) z = Math.max(z, 1); });
+  texty.forEach(t => { if (cervene.test(t)) z = 2; else if (!RE_JEN_POZNAMKA.test(t)) z = Math.max(z, 1); });
   r[DK.UPOZORNENI - 1] = texty.join('; ');
   r[DK.ZAVAZNOST - 1] = z;
 }
@@ -1398,7 +1398,7 @@ function neniDuplicita_(p) {
   r[DK.NENI_DUP - 1] = new Date();
   const zbyle = String(r[DK.UPOZORNENI - 1] || '').split('; ').filter(t => t && t.indexOf('Duplicita') !== 0 && t.indexOf('Možná duplicita') !== 0);
   r[DK.UPOZORNENI - 1] = zbyle.join('; ');
-  if (!zbyle.some(t => t.indexOf('AI: ') !== 0)) r[DK.ZAVAZNOST - 1] = 0;
+  if (!zbyle.some(t => !RE_JEN_POZNAMKA.test(t))) r[DK.ZAVAZNOST - 1] = 0;
   dk.getRange(radek, 1, 1, DK_HLAVICKA.length).setValues([r]);
   mesiceZastarale_();
 }
@@ -1496,7 +1496,7 @@ function smazatDoklady_(doklady, podminka) {
 function migrace_(ss) {
   const props = PropertiesService.getScriptProperties();
   const verze = Number(props.getProperty('MIGRACE') || 0);
-  if (verze >= 7) return;
+  if (verze >= 8) return;
   const dk = pripravListDoklady_(ss);
   if (verze < 1 && dk.getLastRow() > 1) {
     const rozsah = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length);
@@ -1511,7 +1511,7 @@ function migrace_(ss) {
       if (ciste.length !== texty.length || mena !== r[DK.MENA - 1]) {
         r[DK.UPOZORNENI - 1] = ciste.join('; ');
         r[DK.MENA - 1] = mena;
-        if (!ciste.some(t => t.indexOf('AI: ') !== 0) && Number(r[DK.ZAVAZNOST - 1]) === 1) r[DK.ZAVAZNOST - 1] = 0;
+        if (!ciste.some(t => !RE_JEN_POZNAMKA.test(t)) && Number(r[DK.ZAVAZNOST - 1]) === 1) r[DK.ZAVAZNOST - 1] = 0;
         zmena = true;
       }
     });
@@ -1570,16 +1570,12 @@ function migrace_(ss) {
     if (zmena) mesiceZastarale_();
   }
   props.setProperty('MIGRACE', '5');
-  // 6: příjemky odpadu s obrácenými rolemi – prohodit dodavatele a odběratele; k dopočítané DPH doplnit rozdíl (zaúčtované se nemění)
+  // 6: příjemky odpadu s obrácenými rolemi – prohodit dodavatele a odběratele (zaúčtované se nemění)
   if (verze < 6 && dk.getLastRow() > 1) {
     const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
     let zmena = false;
     data.forEach((r, i) => {
       if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.ZAUCTOVANO - 1]) return;
-      if (/(^|; )AI: DPH \d+ % dopočítaná ze základu(;|$)/.test(String(r[DK.UPOZORNENI - 1]))) {
-        prekontrolujDphRadku_(r);
-        dk.getRange(i + 2, DK.UPOZORNENI).setValue(r[DK.UPOZORNENI - 1]);
-      }
       const pred = String(r[DK.UPOZORNENI - 1] || '');
       if (!/jiné IČO odběratele/.test(pred)) return;
       const v = { popis: r[DK.POPIS - 1], dodavatel: r[DK.DODAVATEL - 1], ico: r[DK.ICO - 1], dodavatel_dic: r[DK.DIC - 1],
@@ -1597,20 +1593,22 @@ function migrace_(ss) {
     if (zmena) mesiceZastarale_();
   }
   props.setProperty('MIGRACE', '6');
-  // 7: přísnější tolerance DPH (3 haléře) – znovu zkontrolovat nezaúčtované doklady; schváleným se nové upozornění nepřidává
-  if (verze < 7 && dk.getLastRow() > 1) {
+  // 8: DPH na 3 haléře, místo výstrahy poznámka o zaokrouhlení – znovu zkontrolovat nezaúčtované doklady
+  if (verze < 8 && dk.getLastRow() > 1) {
     const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
     let zmena = false;
     data.forEach((r, i) => {
       const pred = String(r[DK.UPOZORNENI - 1] || '');
-      if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.ZAUCTOVANO - 1] || r[DK.KONTROLA - 1] || /^Vyřešeno: /.test(pred)) return;
+      if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.ZAUCTOVANO - 1] || /^Vyřešeno: /.test(pred)) return;
+      const vystrahy = t => t.split('; ').filter(x => RE_UPOZORNENI_DPH.test(x) && !RE_JEN_POZNAMKA.test(x)).length;
       prekontrolujDphRadku_(r);
+      if (r[DK.KONTROLA - 1] === 'Zkontrolováno' && vystrahy(String(r[DK.UPOZORNENI - 1])) > vystrahy(pred)) return;   // schváleným se nová výstraha nepřidává
       if (String(r[DK.UPOZORNENI - 1]) === pred) return;
-      prepocitejUpozorneni_(r, {});
+      if (r[DK.KONTROLA - 1] !== 'Vráceno') prepocitejUpozorneni_(r, {});
       [DK.UPOZORNENI, DK.ZAVAZNOST].forEach(c => dk.getRange(i + 2, c).setValue(r[c - 1]));
       zmena = true;
     });
     if (zmena) mesiceZastarale_();
   }
-  props.setProperty('MIGRACE', '7');
+  props.setProperty('MIGRACE', '8');
 }

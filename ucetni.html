@@ -391,7 +391,7 @@ function ocisti(d) {
     const c = t.filter(u => !/^Cizí měna \((kč|kc|kč\.|czk)\)$/i.test(u.trim()));
     if (c.length === t.length) return;
     z.upozorneni = c.join('; ');
-    if (z.zavaznost === 1 && !c.some(u => u.indexOf('AI:') !== 0)) z.zavaznost = 0;
+    if (z.zavaznost === 1 && !c.some(u => !/^(AI:|Zaokrouhlení )/.test(u))) z.zavaznost = 0;
   });
   return d;
 }
