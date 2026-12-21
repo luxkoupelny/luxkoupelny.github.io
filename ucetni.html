@@ -74,7 +74,7 @@
     .prepinace { display: inline-flex; gap: 0; margin: 0 0 10px; border: 1px solid #c9d1da; border-radius: 8px; overflow: hidden; }
     .prepinace button { font: inherit; font-size: .88rem; padding: 6px 14px; border: 0; background: #fff; color: var(--modra); cursor: pointer; }
     .prepinace button.aktivni { background: var(--modra); color: #fff; }
-    .filtry { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+    .filtry { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
     .filtry select, .filtry input, .uprava select, .uprava input { width: 100%; padding: 9px; border: 1px solid #d0d7de; border-radius: 8px; font: inherit; background: #fff; }
     @media (max-width: 700px) { .filtry { grid-template-columns: 1fr 1fr; } }
     .den { margin: 16px 0 4px; font-weight: 700; color: var(--seda); font-size: .9rem; border-bottom: 2px solid #e3d3ad; padding-bottom: 3px; }
@@ -210,6 +210,7 @@
           <option value="problem" class="jenKontrola">⚠️ Jen problémové</option>
           <option value="ceka">Ještě nezpracované</option>
         </select>
+        <select id="zakazka" autocomplete="off" hidden><option value="">Všechny zakázky</option></select>
         <input type="search" id="hledat" placeholder="Hledat (číslo, dodavatel…)">
       </div>
       <div class="legenda">
@@ -293,7 +294,7 @@ if (!p.s || !p.u) {
   ['exObdobi', 'exJenNove'].forEach(id => $(id).addEventListener('input', souhrnExportu));
   $('exPokladna').addEventListener('input', () => { localStorage.setItem('lux-pokladna', $('exPokladna').value.trim()); souhrnExportu(); });
   $('exStahnout').onclick = ev => stahnoutExport(ev.target);
-  ['obdobi', 'druh', 'hledat'].forEach(id => $(id).addEventListener('input', vykresli));
+  ['obdobi', 'druh', 'hledat', 'zakazka'].forEach(id => $(id).addEventListener('input', vykresli));
   $('kdo').addEventListener('input', () => { $('kdo').dataset.vybrano = $('kdo').value; vykresli(); });
   // Odesílatelé: správa lidí, ne doklady → tlačítko nahoře u účetní jednotky; druhé klepnutí vrátí na doklady
   $('odesBtn').onclick = () => {
@@ -441,7 +442,7 @@ function k_uhrade(d) {
 function filtruj(rz) {
   const dnes = new Date(), f = n => String(n).padStart(2, '0');
   const iso = d => d.getFullYear() + '-' + f(d.getMonth() + 1) + '-' + f(d.getDate());
-  const ob = $('obdobi').value, kdo = $('kdo').value, druh = $('druh').value;
+  const ob = $('obdobi').value, kdo = $('kdo').value, druh = $('druh').value, zak = $('zakazka').value;
   let od = '', doo = '9999';
   if (ob === '7') od = iso(new Date(dnes.getTime() - 6 * 864e5));
   if (ob === 'mesic') od = iso(new Date(dnes.getFullYear(), dnes.getMonth(), 1));
@@ -451,19 +452,37 @@ function filtruj(rz) {
     const den = (d.z && d.z.datum) || d.den;   // datum dokladu, jinak den přijetí
     if (den < od || den > doo) return false;
     if (kdo && d.kdo !== kdo) return false;
+    if (zak && (d.zakazka || '-') !== zak) return false;
     if (!vRezimu(d, rz)) return false;
     if (druh === 'problem' && !(d.z && d.z.zavaznost > 0)) return false;
     if (druh === 'ceka' && d.z && d.z.zpracovani === 'Hotovo') return false;
     if (druh && DRUH[druh] && !(d.z && d.z.druh === druh)) return false;
-    if (q && !(d.doklad + ' ' + d.kdo + ' ' + (d.posila || '') + ' ' + d.pozn + ' ' + (d.z ? d.z.dodavatel + ' ' + d.z.popis + ' ' + d.z.cislo + ' ' + d.z.ico : '')).toLowerCase().includes(q)) return false;
+    if (q && !(d.doklad + ' ' + d.kdo + ' ' + (d.posila || '') + ' ' + nazevZakazky(d) + ' ' + d.pozn + ' ' + (d.z ? d.z.dodavatel + ' ' + d.z.popis + ' ' + d.z.cislo + ' ' + d.z.ico : '')).toLowerCase().includes(q)) return false;
     return true;
   });
+}
+
+/** Zakázka dokladu (nastavuje Kolja, vybírá odesílatel): název, „bez zakázky“, nebo prázdné u starších dokladů. */
+function nazevZakazky(d) {
+  if (!d.zakazka) return '';
+  if (d.zakazka === 'bez') return 'bez zakázky';
+  return (data.zakazky && data.zakazky[d.zakazka]) || d.zakazka;
+}
+function vykresliZakazky() {
+  const sel = $('zakazka'), z = data.zakazky || {};
+  const ids = Object.keys(z).sort((a, b) => z[a].localeCompare(z[b], 'cs'));
+  sel.hidden = !ids.length && !data.doklady.some(d => d.zakazka);
+  const v = sel.value;
+  sel.innerHTML = '<option value="">Všechny zakázky</option>' + ids.map(id => '<option value="' + esc(id) + '">🏗 ' + esc(z[id]) + '</option>').join('') +
+    '<option value="bez">Bez zakázky</option><option value="-">Zakázka neuvedena</option>';
+  sel.value = [...sel.options].some(o => o.value === v) ? v : '';
 }
 
 function vykresli() {
   if (!data) return;
   if (data.slozka) { $('slozka').href = data.slozka.url; $('slozka').hidden = false; }
   vykresliJednotku();
+  vykresliZakazky();
 
   vyber = filtruj();
   const celkem = vyber.reduce((s, d) => s + czk(d), 0);
@@ -526,7 +545,8 @@ function radekDokladu(d, bezCasu) {
     '<div class="r2">' + [zpracovano && z.datum ? 'ze dne ' + dt(z.datum) : '', zpracovano && z.splatnost && !naMiste(z.druh) ? 'splatnost ' + dt(z.splatnost) : '',
       zpracovano && z.cislo ? 'č. ' + esc(z.cislo) : '', zpracovano && z.vs && z.vs !== z.cislo ? 'VS ' + esc(z.vs) : '', zpracovano && z.ico ? 'IČO ' + esc(z.ico) : '',
       zpracovano && z.uhrada ? esc(z.uhrada) : '', zpracovano ? infoPdp(z) : '', jednotka() || jednaJednotka ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>',
-      d.posila ? '👤 <span title="' + esc(d.posila) + '">' + esc(zkOsoba(d.posila, d.kdo)) + '</span>' : ''].filter(Boolean).join(' · ') + '</div>' +
+      d.posila ? '👤 <span title="' + esc(d.posila) + '">' + esc(zkOsoba(d.posila, d.kdo)) + '</span>' : '',
+      d.zakazka ? '🏗 ' + esc(nazevZakazky(d)) : ''].filter(Boolean).join(' · ') + '</div>' +
     (d.pozn ? '<div class="r2">💬 ' + esc(d.pozn) + '</div>' : '') +
     (z && z.upozorneni && !zauctovano ? (z.zavaznost ? '<div class="up">⚠️ ' : '<div class="r2">ℹ️ ') + esc(z.upozorneni) + '</div>' : '') +
     (z && z.poznUcetni ? '<div class="r2">📝 ' + esc(z.poznUcetni) + '</div>' : '') +
@@ -1160,7 +1180,7 @@ function xmlPohoda(doklady) {
     const clen = pdp ? '<typ:ids>PN</typ:ids>' : '';
     const partner = z.dodavatel || z.ico ? '<typ:address>' + el('typ:company', String(z.dodavatel || '').slice(0, 255)) + el('typ:ico', String(z.ico || '').replace(/\D/g, '').slice(0, 15)) +
       el('typ:dic', /^[A-Z]{2}[0-9A-Z]{2,12}$/.test(z.dic || '') ? z.dic : '') + '</typ:address>' : '';
-    const pozn = 'Import z aplikace LUX, doklad ' + d.doklad + (d.posila ? ', poslal(a) ' + d.posila : '') +
+    const pozn = 'Import z aplikace LUX, doklad ' + d.doklad + (d.posila ? ', poslal(a) ' + d.posila : '') + (d.zakazka ? ', zakázka: ' + nazevZakazky(d) : '') +
       (pdp ? '. Přenesená daňová povinnost ' + z.pdp + ' %: Záznam / Operace / Vyměření DPH (samovyměření DDpdp, odpočet PDpdp), daň ' + danPdp(z) + ' Kč.' : '');
     const odkaz = z.soubor || d.url || '';
     let doc;
@@ -1212,11 +1232,11 @@ async function stahnoutExport(tlacitko) {
 }
 
 function exportCsv() {
-  const h = ['Doklad', 'Přijato', 'Odesílatel', 'Odeslal(a)', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO', 'Číslo dokladu', 'Var. symbol',
+  const h = ['Doklad', 'Přijato', 'Odesílatel', 'Odeslal(a)', 'Zakázka', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO', 'Číslo dokladu', 'Var. symbol',
     'Popis', 'Částka vč. DPH', 'Měna', 'Úhrada', 'Upozornění', 'Kontrola', 'Oznámeno', 'Zaúčtováno', 'Poznámka odesílatele', 'Poznámka účetní', 'Odkaz'];
   const bunka = v => { const s = String(v == null ? '' : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const radky = vyber.map(d => { const z = d.z || {};
-    return [d.doklad, dt(d.den) + ' ' + d.cas, d.kdo, d.posila || '', DRUH[z.druh] || '', dt(z.datum), dt(z.splatnost), z.dodavatel, z.ico, z.cislo, z.vs, z.popis,
+    return [d.doklad, dt(d.den) + ' ' + d.cas, d.kdo, d.posila || '', nazevZakazky(d), DRUH[z.druh] || '', dt(z.datum), dt(z.splatnost), z.dodavatel, z.ico, z.cislo, z.vs, z.popis,
       typeof z.castka === 'number' ? String(z.castka).replace('.', ',') : '', z.mena, z.uhrada, z.upozorneni, z.kontrola ? 'Schváleno k proplacení ' + dt(z.kontrolaDne) : z.vraceno ? 'Vráceno ' + dt(z.kontrolaDne) : '',
       dt(z.oznameno), dt(z.zauctovano), d.pozn, z.poznUcetni, d.url]; });
   const csv = '﻿' + [h].concat(radky).map(r => r.map(bunka).join(';')).join('\r\n');

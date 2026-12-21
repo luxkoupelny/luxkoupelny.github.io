@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13253d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zakázky">
+  <link rel="apple-touch-icon" href="ikona-180.png">
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="styl.css">
+  <title>Zakázky – LUX Koupelny</title>
+  <style>
+    .karta { max-width: 1180px; padding: 18px 26px 26px; }
+    .horni { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #e6e9ee; padding-bottom: 12px; margin-bottom: 14px; }
+    .horni .logo { width: 110px; margin: 0; }
+    .horni h1 { margin: 0; font-size: 1.4rem; flex: 1; }
+    .horni .obnovit { font: inherit; font-size: .85rem; padding: 7px 12px; border-radius: 8px; border: 1px solid #c9d1da; background: #fff; color: var(--modra); cursor: pointer; }
+    .uvod { color: var(--seda); margin: 0 0 18px; font-size: .95rem; line-height: 1.5; }
+    .uvod b { color: var(--modra); }
+    .nova { display: flex; gap: 10px; align-items: center; background: #fbf8f1; border: 1px solid #e3d3ad; border-radius: 12px; padding: 14px 16px; margin-bottom: 22px; flex-wrap: wrap; }
+    .nova label { font-weight: 700; white-space: nowrap; }
+    .nova input { flex: 1; min-width: 220px; font-size: 1.05rem !important; padding: 11px 12px !important; }
+    .nova button { width: auto; margin: 0; padding: 11px 18px; }
+    h2 { font-size: 1.1rem; margin: 6px 0 10px; }
+    .obal { overflow-x: auto; border: 1px solid #e3e6ea; border-radius: 12px; }
+    table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .95rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #eef0f3; text-align: center; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; min-width: 190px; border-right: 1px solid #eef0f3; }
+    thead th { background: #f6f7f9; vertical-align: bottom; font-weight: 600; }
+    thead th:first-child { background: #f6f7f9; }
+    th.zak { min-width: 130px; max-width: 200px; white-space: normal; }
+    th.zak .nazev { display: block; font-weight: 700; color: var(--modra); cursor: pointer; border-radius: 6px; padding: 2px 4px; }
+    th.zak .nazev:hover { background: #e9edf3; }
+    th.zak .nazev::after { content: ' ✎'; font-size: .75rem; color: #8a96a6; }
+    th.zak .pocet { display: block; font-weight: 400; font-size: .75rem; color: #8a96a6; margin-top: 2px; }
+    th.zak .mini { font: inherit; font-size: .72rem; border: 0; background: none; color: #8a96a6; cursor: pointer; text-decoration: underline; padding: 2px 4px; }
+    th.zak .mini:hover { color: #b3261e; }
+    th.zak input { width: 100%; font: inherit; font-weight: 700; padding: 4px 6px; border: 1px solid #ba9344; border-radius: 6px; }
+    th.vse, td.vse { background: #fbf8f1; border-right: 1px solid #eef0f3; }
+    thead th.vse { background: #f5eedd; font-size: .85rem; }
+    tr.org td { background: #f1f3f6; font-weight: 700; color: var(--seda); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; text-align: left; }
+    tr.org td:first-child { background: #f1f3f6; }
+    tr:hover td:not(.vse) { background: #fafbfc; }
+    tr.org:hover td { background: #f1f3f6; }
+    .clovek { font-weight: 600; }
+    .clovek small { display: block; font-weight: 400; color: #8a96a6; font-size: .75rem; }
+    .ch { width: 26px; height: 26px; cursor: pointer; accent-color: #1f7a3a; vertical-align: middle; }
+    .ch:disabled { cursor: default; }
+    td.ukl { opacity: .45; }
+    td.nacelnik .ch { accent-color: #8a96a6; }
+    .prazdne { padding: 22px; color: var(--seda); text-align: center; }
+    .ukoncene { margin-top: 22px; border: 1px solid #e3e6ea; border-radius: 12px; padding: 10px 14px; }
+    .ukoncene summary { cursor: pointer; font-weight: 600; color: var(--seda); }
+    .uk { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f1f3; }
+    .uk:last-child { border-bottom: 0; }
+    .uk button { width: auto; margin: 0; }
+    .ok-znak { color: #1a5e2b; font-size: .8rem; margin-left: 4px; }
+    .pata { color: #8a96a6; font-size: .82rem; margin-top: 14px; line-height: 1.45; }
+    @media (max-width: 600px) { .karta { padding: calc(12px + env(safe-area-inset-top)) 10px 16px; } .horni .logo { width: 80px; } }
+  </style>
+</head>
+<body>
+<div class="karta">
+  <div class="horni">
+    <img class="logo" src="logo.png" alt="LUX Koupelny">
+    <h1>Zakázky</h1>
+    <button class="obnovit" id="obnovit" title="Načíst znovu">↻ Obnovit</button>
+  </div>
+  <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Zakázky – kdo na čem pracuje“.</p></div>
+  <div id="aplikace" hidden>
+    <p class="uvod">1. <b>Založ zakázku</b> (pojmenuj ji podle lokality). 2. V tabulce <b>zaškrtni, kdo na ní pracuje</b>.
+      Každý odesílatel pak v aplikaci Doklady LUX uvidí jen svoje zakázky a u dokladu vybere, ke které patří.
+      Kdo má zaškrtnuto <b>⭐ Všechny</b>, vidí všechny zakázky (náčelník). Vše se ukládá samo hned po kliknutí.</p>
+    <div class="nova">
+      <label for="novyNazev">➕ Nová zakázka</label>
+      <input type="text" id="novyNazev" placeholder="Název podle lokality, např. Brno – Lesná, Kotlářská 12" maxlength="60" autocomplete="off">
+      <button class="tlacitko hlavni" id="pridat">Založit zakázku</button>
+    </div>
+    <div id="zprava"></div>
+    <h2>Kdo na čem pracuje</h2>
+    <div class="obal"><table id="tabulka"></table></div>
+    <details class="ukoncene" id="ukoncene" hidden><summary></summary><div id="ukonceneSeznam"></div></details>
+    <p class="pata">Ukončená zakázka se odesílatelům přestane nabízet, doklady u ní zůstanou. Smazat jde jen zakázka, ke které zatím nikdo neposlal doklad.
+      Nový odesílatel se v tabulce objeví, jakmile ho přidá účetní nebo se sám přidá při prvním odeslání.</p>
+    <details class="plocha" id="plocha"></details>
+  </div>
+</div>
+<script src="spolecne.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// Odkaz z e-mailu: zakazky.html?s=<nasazení>&d=<doména>&t=<klíč Kolji>; uloží se pro ikonu na ploše
+const p = (() => {
+  const q = new URLSearchParams(location.search || location.hash.replace(/^#/, '?'));
+  const x = { s: q.get('s') || '', d: q.get('d') || '', t: q.get('t') || '' };
+  if (x.s && x.t) { try { localStorage.setItem('lux-zakazky', JSON.stringify(x)); } catch (e) { /* nevadí */ } return x; }
+  try { return JSON.parse(localStorage.getItem('lux-zakazky')) || x; } catch (e) { return x; }
+})();
+let data = null, ulozeno = '';
+
+if (!p.s || !p.t) $('bezOdkazu').hidden = false;
+else {
+  $('aplikace').hidden = false;
+  const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + encodeURIComponent(p.d) : '') + '&t=' + p.t;
+  if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);
+  pripojManifest('zakazky.webmanifest', odkaz);
+  navodPlocha($('plocha'), odkaz, 'lux-zakazky-plocha-skryt', true);
+  try { data = JSON.parse(localStorage.getItem('lux-zakazky-data')); if (data) vykresli(); } catch (e) { data = null; }
+  volej('zakazky_prehled');
+  $('obnovit').onclick = ev => volej('zakazky_prehled', {}, ev.target);
+  $('pridat').onclick = pridat;
+  $('novyNazev').addEventListener('keydown', e => { if (e.key === 'Enter') pridat(); });
+}
+
+async function volej(akce, extra, prvek) {
+  if (prvek) prvek.disabled = true;
+  try {
+    data = await api({ s: p.s, d: p.d }, Object.assign({ akce, t: p.t }, extra || {}));
+    try { localStorage.setItem('lux-zakazky-data', JSON.stringify(data)); } catch (e) { /* nevadí */ }
+    zprava('', '');
+    vykresli();
+    return true;
+  } catch (e) {
+    zprava('chyba', e.message); toast('Chyba: ' + e.message);
+    vykresli();   // vrátit zaškrtnutí podle posledního stavu
+    return false;
+  } finally { if (prvek) prvek.disabled = false; }
+}
+function zprava(typ, text) { const z = $('zprava'); z.className = typ ? 'zprava ' + typ : ''; z.textContent = text; }
+
+async function pridat() {
+  const n = $('novyNazev').value.replace(/\s+/g, ' ').trim();
+  if (!n) { zprava('chyba', 'Napiš název zakázky (např. lokalitu).'); $('novyNazev').focus(); return; }
+  if (await volej('zakazky_pridat', { nazev: n }, $('pridat'))) {
+    $('novyNazev').value = ''; toast('Zakázka „' + n + '“ založena. Teď zaškrtni, kdo na ní pracuje.');
+    const nova = data.zakazky.find(z => z.nazev === n);
+    if (nova) { ulozeno = 'z:' + nova.id; vykresli(); const th = document.querySelector('[data-zak="' + nova.id + '"]'); if (th) th.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
+  }
+}
+
+const toastPuvodni = toast;
+toast = text => { document.querySelectorAll('.toast').forEach(t => t.remove()); toastPuvodni(text); };   // jen jedna hláška najednou
+const slovoDokl = n => n + ' ' + (n === 1 ? 'doklad' : n >= 2 && n <= 4 ? 'doklady' : 'dokladů');
+
+function vykresli() {
+  if (!data) return;
+  const aktivni = data.zakazky.filter(z => z.aktivni);
+  const ukoncene = data.zakazky.filter(z => !z.aktivni);
+  const lide = [];
+  data.organizace.forEach(o => o.osoby.forEach(j => lide.push({ klic: o.k + '|' + j, jmeno: j, org: o })));
+  const t = $('tabulka');
+  if (!lide.length && !aktivni.length) {
+    t.innerHTML = '<tr><td class="prazdne">Zatím tu nejsou zakázky ani odesílatelé. Začni nahoře založením první zakázky.</td></tr>';
+  } else {
+    let h = '<thead><tr><th>Odesílatel</th><th class="vse" title="Vidí všechny zakázky, i nově založené">⭐ Všechny<br><small style="font-weight:400">náčelník</small></th>';
+    aktivni.forEach(z => {
+      h += '<th class="zak" data-zak="' + esc(z.id) + '"' + (ulozeno === 'z:' + z.id ? ' style="background:#eef6ef"' : '') + '>' +
+        '<span class="nazev" data-prejmenovat="' + esc(z.id) + '" title="Kliknutím přejmenuješ">' + esc(z.nazev) + '</span>' +
+        '<span class="pocet">' + (z.doklady ? slovoDokl(z.doklady) : 'zatím bez dokladů') + '</span>' +
+        '<button class="mini" data-ukoncit="' + esc(z.id) + '" title="Odesílatelům se přestane nabízet, doklady zůstanou">ukončit</button>' +
+        (z.doklady ? '' : '<button class="mini" data-smazat="' + esc(z.id) + '">smazat</button>') + '</th>';
+    });
+    if (!aktivni.length) h += '<th style="color:#8a96a6;font-weight:400">Zatím žádná zakázka – založ ji nahoře</th>';
+    h += '</tr></thead><tbody>';
+    const viceOrg = data.organizace.filter(o => o.osoby.length).length > 1;
+    let org = '';
+    lide.forEach(c => {
+      if (viceOrg && c.org.k !== org) { org = c.org.k; h += '<tr class="org"><td colspan="' + (aktivni.length + 2) + '">' + esc(c.org.jmeno) + '</td></tr>'; }
+      const vse = data.vse.includes(c.klic);
+      h += '<tr><td class="clovek">' + esc(c.jmeno) + '</td>' +
+        '<td class="vse"><input type="checkbox" class="ch" data-vse="' + esc(c.klic) + '"' + (vse ? ' checked' : '') + ' title="Vidí všechny zakázky"></td>';
+      aktivni.forEach(z => {
+        const ma = z.lide.includes(c.klic);
+        h += '<td class="' + (vse ? 'nacelnik' : '') + '"><input type="checkbox" class="ch" data-z="' + esc(z.id) + '" data-o="' + esc(c.klic) + '"' +
+          (ma || vse ? ' checked' : '') + (vse ? ' disabled title="Vidí všechny zakázky (⭐)"' : ' title="' + esc(c.jmeno + ' – ' + z.nazev) + '"') + '></td>';
+      });
+      if (!aktivni.length) h += '<td></td>';
+      h += '</tr>';
+    });
+    if (!lide.length) h += '<tr><td colspan="' + (aktivni.length + 2) + '" class="prazdne">Zatím žádní odesílatelé. Objeví se tu, jakmile je přidá účetní nebo pošlou první doklad.</td></tr>';
+    t.innerHTML = h + '</tbody>';
+  }
+  // Ukončené zakázky
+  $('ukoncene').hidden = !ukoncene.length;
+  $('ukoncene').querySelector('summary').textContent = 'Ukončené zakázky (' + ukoncene.length + ')';
+  $('ukonceneSeznam').innerHTML = ukoncene.map(z => '<div class="uk"><span><b>' + esc(z.nazev) + '</b> · ' + (z.doklady ? slovoDokl(z.doklady) : 'bez dokladů') + '</span>' +
+    '<span><button class="tlacitko vedlejsi male" data-obnovit="' + esc(z.id) + '">Znovu otevřít</button>' +
+    (z.doklady ? '' : '<button class="tlacitko vedlejsi male" data-smazat="' + esc(z.id) + '">Smazat</button>') + '</span></div>').join('');
+}
+
+// Kliknutí v tabulce: zaškrtnutí se uloží hned
+document.addEventListener('change', async e => {
+  const ch = e.target;
+  if (!ch.classList || !ch.classList.contains('ch')) return;
+  const td = ch.closest('td'); td.classList.add('ukl');
+  const ok = ch.dataset.vse !== undefined
+    ? await volej('zakazky_vse', { osoba: ch.dataset.vse, ano: ch.checked }, ch)
+    : await volej('zakazky_prirazeni', { id: ch.dataset.z, osoba: ch.dataset.o, ano: ch.checked }, ch);
+  if (ok) toast('✓ Uloženo');
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ukoncit],[data-obnovit],[data-smazat],[data-prejmenovat]');
+  if (!b) return;
+  if (b.dataset.prejmenovat) return prejmenovat(b);
+  if (b.dataset.ukoncit) {
+    const z = data.zakazky.find(x => x.id === b.dataset.ukoncit);
+    if (!b.dataset.potvrdit) { b.dataset.potvrdit = '1'; b.textContent = 'opravdu ukončit?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.potvrdit; b.textContent = 'ukončit'; } }, 4000); return; }
+    if (await volej('zakazky_aktivni', { id: b.dataset.ukoncit, aktivni: false }, b)) toast('Zakázka „' + (z ? z.nazev : '') + '“ ukončena.');
+  } else if (b.dataset.obnovit) {
+    if (await volej('zakazky_aktivni', { id: b.dataset.obnovit, aktivni: true }, b)) toast('Zakázka je znovu otevřená.');
+  } else if (b.dataset.smazat) {
+    const puvodni = b.textContent;
+    if (!b.dataset.potvrdit) { b.dataset.potvrdit = '1'; b.textContent = 'opravdu smazat?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.potvrdit; b.textContent = puvodni; } }, 4000); return; }
+    if (await volej('zakazky_smazat', { id: b.dataset.smazat }, b)) toast('Zakázka smazána.');
+  }
+});
+function prejmenovat(span) {
+  const z = data.zakazky.find(x => x.id === span.dataset.prejmenovat);
+  if (!z) return;
+  const inp = document.createElement('input');
+  inp.value = z.nazev; inp.maxLength = 60;
+  span.replaceWith(inp); inp.focus(); inp.select();
+  let hotovo = false;
+  const uloz = async () => {
+    if (hotovo) return; hotovo = true;
+    const n = inp.value.replace(/\s+/g, ' ').trim();
+    if (!n || n === z.nazev) { vykresli(); return; }
+    if (await volej('zakazky_prejmenovat', { id: z.id, nazev: n })) toast('✓ Přejmenováno');
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') uloz(); if (e.key === 'Escape') { hotovo = true; vykresli(); } });
+  inp.addEventListener('blur', uloz);
+}
+</script>
+</body>
+</html>

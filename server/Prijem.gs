@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 09:26 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PRIJEM = '2026-12-21 09:26';
+// VERZE 2026-12-21 11:30 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_PRIJEM = '2026-12-21 11:30';
 /**
  * LUX Koupelny – Prijem.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -34,7 +34,8 @@ function doPost(e) {
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const akce = String(p.akce || '');
     vysledek = { ok: true, data: akce.indexOf('sprava_') === 0 ? apiSprava_(p)
-      : akce.indexOf('ucetni_') === 0 ? apiUcetni_(p) : akce.indexOf('klient_') === 0 ? apiKlient_(p) : apiOdesilatel_(p) };
+      : akce.indexOf('ucetni_') === 0 ? apiUcetni_(p) : akce.indexOf('klient_') === 0 ? apiKlient_(p)
+      : akce.indexOf('zakazky_') === 0 ? apiZakazky_(p) : apiOdesilatel_(p) };
   } catch (err) {
     vysledek = { ok: false, chyba: String(err && err.message || err) };
   }
@@ -51,7 +52,9 @@ function apiOdesilatel_(p) {
 
   switch (p.akce) {
     case 'odesilatel':
-      return { jmeno: od.jmeno, maxMb: cfg.maxMb, pripony: cfg.pripony, osoby: od.osoby };
+      // zakazky: aktivní zakázky organizace a kdo na nich pracuje (Zakazky.gs) – telefon ukáže jen ty, na kterých dotyčný pracuje
+      return { jmeno: od.jmeno, maxMb: cfg.maxMb, pripony: cfg.pripony, osoby: od.osoby,
+        zakazky: typeof zakazkyProOdesilatele_ === 'function' ? zakazkyProOdesilatele_(od.kod) : null };
 
     case 'pridat_osobu': {
       // Nový člověk, který posílá za tuto školu (přidá se sám na jejím odkazu)
@@ -123,7 +126,7 @@ function kontrolaSouboru_(nazev, typ, velikost, cfg) {
 
 /**
  * Doklad je kompletní: přidělí číslo, přejmenuje soubory a zapíše řádek do Příjmu.
- * p = { k, uid, stranky: [ID souborů na Disku v pořadí], poznamka, posila (jméno a příjmení toho, kdo posílá) }
+ * p = { k, uid, stranky: [ID souborů na Disku v pořadí], poznamka, posila (jméno a příjmení toho, kdo posílá), zakazka (ID zakázky / „bez“) }
  */
 function dokladHotovy_(od, p) {
   if (!/^[A-Za-z0-9-]{8,64}$/.test(p.uid || '')) throw new Error('Chybí ID odeslání.');
@@ -172,12 +175,15 @@ function dokladHotovy_(od, p) {
     }
 
     const pr = ss.getSheetByName(LIST_PRIJEM);
-    if (pr.getRange(1, PR.POSILA).getValue() !== PR_HLAVICKA[PR.POSILA - 1]) {
-      pr.getRange(1, PR.POSILA).setValue(PR_HLAVICKA[PR.POSILA - 1]).setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff');
-    }
+    [PR.POSILA, PR.ZAKAZKA].forEach(sl => {
+      if (pr.getRange(1, sl).getValue() !== PR_HLAVICKA[sl - 1]) {
+        pr.getRange(1, sl).setValue(PR_HLAVICKA[sl - 1]).setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff');
+      }
+    });
     // Starší uložená stránka v telefonu jméno neposílá → doklad se přijme i tak (nesmí se ztratit)
     pr.appendRow([ted, od.jmeno, doklad, soubory.length, nazev, kb,
-      String(p.poznamka || '').slice(0, 500), url, p.uid, stav, stranky, String(p.posila || '').replace(/\s+/g, ' ').trim().slice(0, 80)]);
+      String(p.poznamka || '').slice(0, 500), url, p.uid, stav, stranky, String(p.posila || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+      typeof zakazkaDokladu_ === 'function' ? zakazkaDokladu_(p.zakazka) : '']);
     const sh = ss.getSheetByName(LIST_ODESILATELE);
     // Kdo posílá a ještě není u školy (např. přidal se bez signálu) → přidat
     const posila = String(p.posila || '').replace(/\s+/g, ' ').trim();
@@ -356,7 +362,7 @@ function najdiOdesilatele_(kod) {
     const r = data[i];
     if (r[OD.KOD - 1] === kod || (!r[OD.KOD - 1] && tokenZOdkazu_(r[OD.ODKAZ - 1]) === kod)) {
       if (r[OD.AKTIVNI - 1] !== true || !String(r[OD.JMENO - 1]).trim()) return null;
-      return { jmeno: String(r[OD.JMENO - 1]).trim(), slozkaUrl: r[OD.SLOZKA - 1], radek: i + 2, osoby: rozdelOsoby_(r[OD.OSOBY - 1]) };
+      return { jmeno: String(r[OD.JMENO - 1]).trim(), kod, slozkaUrl: r[OD.SLOZKA - 1], radek: i + 2, osoby: rozdelOsoby_(r[OD.OSOBY - 1]) };
     }
   }
   return null;

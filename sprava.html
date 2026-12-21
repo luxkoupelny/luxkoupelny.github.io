@@ -128,6 +128,13 @@
       <button class="tlacitko vedlejsi male" id="klientKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="klientNovy">Nový odkaz (starý přestane fungovat)</button>
       </section>
+      <section class="blok osoba">
+      <h2>Zakázky – Kolja</h2>
+      <p class="rada" style="margin-top:0">Stránka <b>Zakázky</b> (pro počítač): Kolja zakládá zakázky a zaškrtává, kdo na které pracuje. Odesílatel pak v aplikaci vidí jen své zakázky a u dokladu vybere, ke které patří. Odkaz přijde na e-mail Kolji výše; „Nový odkaz“ u plateb zneplatní i tento.</p>
+      <button class="tlacitko zlate" id="zakazkyPoslat">📤 Poslat odkaz na Zakázky Koljovi</button>
+      <button class="tlacitko vedlejsi male" id="zakazkyKopirovat">Kopírovat odkaz</button>
+      <a class="tlacitko vedlejsi male" id="zakazkyOtevrit" target="_blank" rel="noopener">Otevřít Zakázky</a>
+      </section>
       <section class="blok">
       <h2>Max. velikost jednoho souboru (MB)</h2>
       <div style="display:flex;gap:8px">
@@ -165,7 +172,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tato Správa počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, Správa nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-21 09:26', prijem: '2026-12-21 09:26', zpracovani: '2026-12-20 15:30', platby: '2026-12-20 15:30' };
+const SERVER_VERZE = { sprava: '2026-12-21 11:30', prijem: '2026-12-21 11:30', zpracovani: '2026-12-20 15:30', platby: '2026-12-20 15:30', zakazky: '2026-12-21 11:30' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -280,6 +287,8 @@ if (!p.s || !p.a) {
   $('klientPoslat').onclick = ev => volej('sprava_klient_odkaz', {}, ev.target).then(hlaskaKlient);
   $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaskaKlient);
   $('klientKopirovat').onclick = ev => data && data.klient && kopiruj(data.klient.odkaz, ev.target);
+  $('zakazkyPoslat').onclick = ev => volej('sprava_zakazky_odkaz', {}, ev.target).then(hlaskaKlient);
+  $('zakazkyKopirovat').onclick = ev => data && data.zakazky && kopiruj(data.zakazky, ev.target);
   const kn = $('klientNovy');
   kn.onclick = () => {
     if (!kn.dataset.potvrdit) {
@@ -335,8 +344,8 @@ function emailyOk(t) { return String(t || '').split(/[\s,;]+/).filter(Boolean).e
 function vykresli() {
   if (data) {
     const v = data.verze || {}, t = x => x || 'starší (bez čísla verze)';
-    $('verzeServeru').textContent = 'Sprava.gs: ' + t(v.sprava) + ' · Prijem.gs: ' + t(v.prijem) + ' · Zpracovani.gs: ' + t(v.zpracovani) + ' · Platby.gs: ' + (v.platby || 'chybí');
-    const stare = [['sprava', 'Sprava.gs'], ['prijem', 'Prijem.gs'], ['zpracovani', 'Zpracovani.gs'], ['platby', 'Platby.gs (nový soubor)']]
+    $('verzeServeru').textContent = 'Sprava.gs: ' + t(v.sprava) + ' · Prijem.gs: ' + t(v.prijem) + ' · Zpracovani.gs: ' + t(v.zpracovani) + ' · Platby.gs: ' + (v.platby || 'chybí') + ' · Zakazky.gs: ' + (v.zakazky || 'chybí');
+    const stare = [['sprava', 'Sprava.gs'], ['prijem', 'Prijem.gs'], ['zpracovani', 'Zpracovani.gs'], ['platby', 'Platby.gs (nový soubor)'], ['zakazky', 'Zakazky.gs (nový soubor)']]
       .filter(([k]) => (v[k] || '') < SERVER_VERZE[k]).map(([k, n]) => n + (v[k] ? ' (na serveru ' + v[k] + ', má být ' + SERVER_VERZE[k] + ')' : ' (má být ' + SERVER_VERZE[k] + ')'));
     $('staryServer').hidden = !stare.length;
     $('staryServer').textContent = stare.length ? '⚠️ Na serveru běží starší ' + (stare.length > 1 ? 'soubory: ' : 'soubor ') + stare.join(', ') +
@@ -350,6 +359,9 @@ function vykresli() {
   }
   ['klientPoslat', 'klientPrehled'].forEach(id => { $(id).disabled = !(kl && kl.email); });
   $('klientKopirovat').disabled = !(kl && kl.odkaz);
+  $('zakazkyPoslat').disabled = !(kl && kl.email && data.zakazky);
+  $('zakazkyKopirovat').disabled = !data.zakazky;
+  $('zakazkyOtevrit').hidden = !data.zakazky; if (data.zakazky) $('zakazkyOtevrit').href = data.zakazky;
   const s = $('seznam');
   s.innerHTML = data.odesilatele.length ? '' : '<p class="rada">Zatím žádná škola ani firma. Přidejte první nahoře.</p>';
   data.odesilatele.forEach(o => {
