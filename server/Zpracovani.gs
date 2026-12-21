@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 22:55 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-21 22:55';
+// VERZE 2026-12-21 23:05 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-21 23:05';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -341,7 +341,7 @@ function textZaokrouhleni_(castka, soucet, mena) {
 const RE_JEN_POZNAMKA = /^(AI: |Zaokrouhlení )/;
 
 const TOLERANCE_DPH = 0.03;           // DPH na dokladu × vypočtená (základ × sazba): nejvýš 3 haléře
-const TOLERANCE_ZAOKROUHLENI = 0.50;  // základ + DPH × částka v celých Kč (zaokrouhlení); u částky s haléři platí TOLERANCE_DPH
+const TOLERANCE_ZAOKROUHLENI = 0.99;  // základ + DPH × částka v celých Kč (zaokrouhlení); u částky s haléři platí TOLERANCE_DPH
 const RE_UPOZORNENI_DPH = /^(Rozpis DPH \(|DPH \d+ % (neodpovídá|na dokladu)|Základ \+ DPH|Chybí (DPH|základ DPH) \d+ %|AI: DPH \d+ % dopočítaná|Zaokrouhlení )/;
 
 /**
@@ -382,6 +382,11 @@ function kontrolaRozpisuDph_(o, castka, mena) {
   return v;
 }
 
+/** Rozpis DPH je úplný a sedí na částku → částky jsou ověřené a součet položek (např. ceny před slevou) už nic neříká. */
+function rozpisSedi_(o, castka) {
+  return typeof castka === 'number' && !o.jina && [o.z21, o.z12, o.z0].some(x => typeof x === 'number') && !kontrolaRozpisuDph_(o, castka).problem;
+}
+
 /** Znovu zkontroluje rozpis DPH uloženého dokladu (po opravě částky, po změně pravidel) a upraví jeho upozornění. */
 function prekontrolujDphRadku_(r) {
   if (r[DK.PDP - 1] || /Sazba DPH .* – ověřit/.test(String(r[DK.UPOZORNENI - 1] || ''))) return;
@@ -390,7 +395,7 @@ function prekontrolujDphRadku_(r) {
   r[DK.DPH21 - 1] = o.d21; r[DK.DPH12 - 1] = o.d12;
   const puvodni = String(r[DK.UPOZORNENI - 1] || '');
   if (/^Vyřešeno: /.test(puvodni)) return;
-  const texty = puvodni.split('; ').filter(t => t && !RE_UPOZORNENI_DPH.test(t)).concat(k.texty);
+  const texty = puvodni.split('; ').filter(t => t && !RE_UPOZORNENI_DPH.test(t) && !(/^Součet položek /.test(t) && rozpisSedi_(o, r[DK.CASTKA - 1]))).concat(k.texty);
   r[DK.UPOZORNENI - 1] = texty.join('; ');
 }
 
@@ -472,7 +477,7 @@ const AI_POKYN = [
   'popis = stručně česky, co bylo koupeno (max 10 slov). castka = celková částka k úhradě vč. DPH. mena = ISO kód měny (Kč = CZK, € = EUR).',
   'Když je na dokladu řádek Zaokrouhlení, castka = částka po zaokrouhlení (skutečně zaplacená, např. 853,05 a zaokrouhlení −0,05 → 853).',
   'uhrada: hotove / kartou / prevodem / neuvedeno.',
-  'polozky = jednotlivé řádky dokladu (nejvýš 40); cena = cena řádku celkem vč. DPH.',
+  'polozky = jednotlivé řádky dokladu (nejvýš 40); cena = cena řádku celkem vč. DPH a po slevě (slevu z řádku odečti, neuváděj ji jako samostatnou položku).',
   'citelnost: dobra = vše jasně čitelné; zhorsena = některé údaje se čtou špatně; spatna = hlavní údaje (částka, datum, dodavatel) nejdou spolehlivě přečíst.',
   'jistota = 0–100, jak moc si jsi jistý správností castka, datum a druh.',
   'problem = krátce česky, co je na dokladu nejasné nebo podezřelé (jinak prázdné).',
@@ -594,7 +599,7 @@ function kontrolaDokladu_(v, data, index, org) {
   const ceny = (v.polozky || []).map(p => p && p.cena).filter(c => typeof c === 'number');
   if (typeof v.castka === 'number' && ceny.length >= 2) {
     const soucet = ceny.reduce((a, b) => a + b, 0);
-    if (!polozkySedi_(soucet, v.castka, soucetZakladu_((v.dph || []).map(x => x && x.zaklad)))) oranzova('Součet položek (' + soucet.toFixed(2) + ') nesedí na celkovou částku');
+    if (!rozpisSedi_(rozpisDph_(v.dph), v.castka) && !polozkySedi_(soucet, v.castka, soucetZakladu_((v.dph || []).map(x => x && x.zaklad)))) oranzova('Součet položek (' + soucet.toFixed(2) + ') nesedí na celkovou částku');
   }
   if (v.druh === 'jine' && v.smlouva !== true) oranzova('Nezařazený druh dokladu');
   kontrolaNalezitosti_(v, org, cervena, oranzova);
@@ -1496,7 +1501,7 @@ function smazatDoklady_(doklady, podminka) {
 function migrace_(ss) {
   const props = PropertiesService.getScriptProperties();
   const verze = Number(props.getProperty('MIGRACE') || 0);
-  if (verze >= 8) return;
+  if (verze >= 9) return;
   const dk = pripravListDoklady_(ss);
   if (verze < 1 && dk.getLastRow() > 1) {
     const rozsah = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length);
@@ -1593,22 +1598,21 @@ function migrace_(ss) {
     if (zmena) mesiceZastarale_();
   }
   props.setProperty('MIGRACE', '6');
-  // 8: DPH na 3 haléře, místo výstrahy poznámka o zaokrouhlení – znovu zkontrolovat nezaúčtované doklady
-  if (verze < 8 && dk.getLastRow() > 1) {
+  // 9: DPH na 3 haléře, zaokrouhlení do 1 Kč jen jako poznámka, slevy u položek – znovu zkontrolovat nezaúčtované doklady
+  if (verze < 9 && dk.getLastRow() > 1) {
     const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
     let zmena = false;
     data.forEach((r, i) => {
       const pred = String(r[DK.UPOZORNENI - 1] || '');
       if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.ZAUCTOVANO - 1] || /^Vyřešeno: /.test(pred)) return;
       const vystrahy = t => t.split('; ').filter(x => RE_UPOZORNENI_DPH.test(x) && !RE_JEN_POZNAMKA.test(x)).length;
-      prekontrolujDphRadku_(r);
-      if (r[DK.KONTROLA - 1] === 'Zkontrolováno' && vystrahy(String(r[DK.UPOZORNENI - 1])) > vystrahy(pred)) return;   // schváleným se nová výstraha nepřidává
-      if (String(r[DK.UPOZORNENI - 1]) === pred) return;
-      if (r[DK.KONTROLA - 1] !== 'Vráceno') prepocitejUpozorneni_(r, {});
-      [DK.UPOZORNENI, DK.ZAVAZNOST].forEach(c => dk.getRange(i + 2, c).setValue(r[c - 1]));
-      zmena = true;
+      const sloupce = [DK.UPOZORNENI, DK.ZAVAZNOST, DK.DPH21, DK.DPH12], stare = sloupce.map(c => r[c - 1]);
+      prekontrolujDphRadku_(r);   // doplní i chybějící DPH
+      if (r[DK.KONTROLA - 1] === 'Zkontrolováno' && vystrahy(String(r[DK.UPOZORNENI - 1])) > vystrahy(pred)) r[DK.UPOZORNENI - 1] = pred;   // schváleným se nová výstraha nepřidává
+      if (String(r[DK.UPOZORNENI - 1]) !== pred && r[DK.KONTROLA - 1] !== 'Vráceno') prepocitejUpozorneni_(r, {});
+      sloupce.forEach((c, k) => { if (r[c - 1] !== stare[k]) { dk.getRange(i + 2, c).setValue(r[c - 1]); zmena = true; } });
     });
     if (zmena) mesiceZastarale_();
   }
-  props.setProperty('MIGRACE', '8');
+  props.setProperty('MIGRACE', '9');
 }
