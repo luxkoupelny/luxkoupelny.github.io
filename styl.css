@@ -96,3 +96,6 @@ textarea { min-height: 52px; }
   .zahlavi .obnovit-roh { top: calc(10px + env(safe-area-inset-top)); right: 10px; }
   .zahlavi .logo { width: 96px; }
 }
+/* Logo oddělené krátkou zlatou linkou nad názvem funkce */
+.zahlavi .logo { margin-bottom: 0; }
+.zahlavi .funkce { border-top: 2px solid var(--zlata); margin: 10px auto 0; padding: 8px 26px 0; width: fit-content; }
