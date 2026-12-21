@@ -18,7 +18,7 @@
     .horni { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #e6e9ee; padding-bottom: 12px; margin-bottom: 14px; }
     .horni .logo { width: 110px; margin: 0; }
     .horni h1 { margin: 0; font-size: 1.4rem; flex: 1; }
-    .horni .obnovit { font: inherit; font-size: .85rem; padding: 7px 12px; border-radius: 8px; border: 1px solid #c9d1da; background: #fff; color: var(--modra); cursor: pointer; }
+    .obnovit { font: inherit; font-size: .85rem; padding: 7px 12px; border-radius: 8px; border: 1px solid #c9d1da; background: #fff; color: var(--modra); cursor: pointer; }
     .uvod { color: var(--seda); margin: 0 0 18px; font-size: .95rem; line-height: 1.5; }
     .uvod b { color: var(--modra); }
     .pridavani { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 22px; align-items: stretch; }
@@ -74,7 +74,7 @@
       .horni { padding-bottom: 8px; margin-bottom: 10px; }
       .horni .logo { width: 100px; }
       .horni h1 { font-size: 1.15rem; }
-      .horni .obnovit { font-size: .8rem; padding: 5px 10px; }
+      .obnovit { font-size: .8rem; padding: 5px 10px; }
       .uvod { font-size: .85rem; margin-bottom: 12px; line-height: 1.45; }
       .pridavani { gap: 12px; margin-bottom: 16px; }
       .nova { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 10px; background: #fcfaf5; }
@@ -104,16 +104,16 @@
     }
   </style>
 </head>
-<body>
+<body class="f-zakazky">
 <div class="karta">
-  <div class="horni">
+  <header class="zahlavi">
     <img class="logo" src="logo.png" alt="LUX Koupelny">
-    <h1>Zakázky a lidé</h1>
-    <button class="obnovit" id="obnovit" title="Načíst znovu">↻ Obnovit</button>
-  </div>
+    <h1 class="funkce"><span class="fi"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="4" width="14" height="18" rx="2"/><path d="M6.5 4V2.5h6V4"/><path d="m6 10 1.5 1.5 3-3M6 16l1.5 1.5 3-3"/><rect x="13.5" y="12" width="17" height="18" fill="#fff" stroke="none"/><circle cx="19" cy="17" r="2.6"/><circle cx="26" cy="17.8" r="2.1"/><path d="M14.5 28.5c0-3.2 2-5.3 4.5-5.3s4.5 2.1 4.5 5.3"/><path d="M24.5 23.6c.5-.3 1-.4 1.6-.4 1.9 0 3.2 1.9 3.2 4.6"/></svg></span>Zakázky a lidé</h1>
+    <button class="obnovit obnovit-roh" id="obnovit" title="Načíst znovu">↻ Obnovit</button>
+  </header>
   <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Zakázky – kdo na čem pracuje“.</p></div>
   <div id="aplikace" hidden>
-    <p class="uvod">Vlevo <b>založ zakázku</b> (pojmenuj ji podle lokality), vpravo <b>přidej odesílatele</b>. V tabulce pod tím <b>zaškrtni, kdo na čem pracuje</b>. Každý odesílatel pak v aplikaci Doklady LUX uvidí jen svoje zakázky a u dokladu vybere, ke které patří. Kdo má zaškrtnuto ⭐ <b>Všechny</b>, vidí všechny zakázky (náčelník). Vše se ukládá samo hned po kliknutí.</p>
+    <p class="uvod">Vlevo <b>založ zakázku</b> (pojmenuj ji podle lokality), vpravo <b>přidej odesílatele</b>. V tabulce pod tím <b>zaškrtni, kdo na čem pracuje</b>. Každý odesílatel pak v aplikaci Poslat doklad uvidí jen svoje zakázky a u dokladu vybere, ke které patří. Kdo má zaškrtnuto ⭐ <b>Všechny</b>, vidí všechny zakázky (náčelník). Vše se ukládá samo hned po kliknutí.</p>
     <div class="pridavani">
     <div class="nova">
       <label for="novyNazev">➕ Nová zakázka</label>
@@ -133,7 +133,7 @@
     <div class="obal"><table id="tabulka"></table></div>
     <details class="ukoncene" id="ukoncene" hidden><summary></summary><div id="ukonceneSeznam"></div></details>
     <p class="pata">Ukončená zakázka se odesílatelům přestane nabízet, doklady u ní zůstanou. Smazat jde jen zakázka, ke které zatím nikdo neposlal doklad.
-      Nový odesílatel dostane e-mailem odkaz na aplikaci Doklady LUX s návodem; v tabulce mu pak zaškrtni zakázky. Odebraný odesílatel zmizí z tabulky i ze zakázek.</p>
+      Nový odesílatel dostane e-mailem odkaz na aplikaci Poslat doklad s návodem; v tabulce mu pak zaškrtni zakázky. Odebraný odesílatel zmizí z tabulky i ze zakázek.</p>
     <details class="plocha" id="plocha"></details>
   </div>
 </div>

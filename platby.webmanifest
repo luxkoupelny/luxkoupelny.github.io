@@ -1,6 +1,6 @@
 {
-  "name": "LUX – K zaplacení",
-  "short_name": "LUX Platby",
+  "name": "Zaplatit – LUX Koupelny",
+  "short_name": "Zaplatit",
   "id": "./platby.html",
   "start_url": "./platby.html",
   "scope": "./platby.html",
