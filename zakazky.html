@@ -56,6 +56,13 @@
     .uk { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f1f3; }
     .uk:last-child { border-bottom: 0; }
     .uk button { width: auto; margin: 0; }
+    .novy-clovek { margin: 14px 0 0; }
+    .novy-clovek input { min-width: 180px; }
+    .novy-clovek select { font: inherit; padding: 10px; border: 1px solid #d0d7de; border-radius: 8px; background: #fff; }
+    .clovek .akce { display: block; margin-top: 2px; }
+    .clovek .akce button { font: inherit; font-size: .72rem; border: 0; background: none; color: #8a96a6; cursor: pointer; text-decoration: underline; padding: 0 6px 0 0; }
+    .clovek .akce button:hover { color: var(--modra); }
+    .clovek .akce button.odebrat:hover { color: #b3261e; }
     .ok-znak { color: #1a5e2b; font-size: .8rem; margin-left: 4px; }
     .pata { color: #8a96a6; font-size: .82rem; margin-top: 14px; line-height: 1.45; }
     @media (max-width: 600px) { .karta { padding: calc(12px + env(safe-area-inset-top)) 10px 16px; } .horni .logo { width: 80px; } }
@@ -70,7 +77,7 @@
   </div>
   <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Zakázky – kdo na čem pracuje“.</p></div>
   <div id="aplikace" hidden>
-    <p class="uvod">1. <b>Založ zakázku</b> (pojmenuj ji podle lokality). 2. V tabulce <b>zaškrtni, kdo na ní pracuje</b>.
+    <p class="uvod">1. <b>Založ zakázku</b> (pojmenuj ji podle lokality). 2. V tabulce <b>zaškrtni, kdo na ní pracuje</b> (nového odesílatele přidáš pod tabulkou).
       Každý odesílatel pak v aplikaci Doklady LUX uvidí jen svoje zakázky a u dokladu vybere, ke které patří.
       Kdo má zaškrtnuto <b>⭐ Všechny</b>, vidí všechny zakázky (náčelník). Vše se ukládá samo hned po kliknutí.</p>
     <div class="nova">
@@ -81,9 +88,16 @@
     <div id="zprava"></div>
     <h2>Kdo na čem pracuje</h2>
     <div class="obal"><table id="tabulka"></table></div>
+    <div class="nova novy-clovek">
+      <label for="novyJmeno">👤 Nový odesílatel</label>
+      <input type="text" id="novyJmeno" placeholder="Jméno Příjmení" maxlength="80" autocomplete="off" autocapitalize="words">
+      <input type="email" id="novyEmail" placeholder="E-mail (přijde na něj odkaz s návodem)" autocomplete="off">
+      <select id="novyOrg" hidden></select>
+      <button class="tlacitko hlavni" id="pridatClovek">Přidat a poslat odkaz</button>
+    </div>
     <details class="ukoncene" id="ukoncene" hidden><summary></summary><div id="ukonceneSeznam"></div></details>
     <p class="pata">Ukončená zakázka se odesílatelům přestane nabízet, doklady u ní zůstanou. Smazat jde jen zakázka, ke které zatím nikdo neposlal doklad.
-      Nový odesílatel se v tabulce objeví, jakmile ho přidá účetní nebo se sám přidá při prvním odeslání.</p>
+      Nový odesílatel dostane e-mailem odkaz na aplikaci Doklady LUX s návodem; v tabulce mu pak zaškrtni zakázky. Odebraný odesílatel zmizí z tabulky i ze zakázek.</p>
     <details class="plocha" id="plocha"></details>
   </div>
 </div>
@@ -112,6 +126,8 @@ else {
   $('obnovit').onclick = ev => volej('zakazky_prehled', {}, ev.target);
   $('pridat').onclick = pridat;
   $('novyNazev').addEventListener('keydown', e => { if (e.key === 'Enter') pridat(); });
+  $('pridatClovek').onclick = pridatCloveka;
+  ['novyJmeno', 'novyEmail'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') pridatCloveka(); }));
 }
 
 async function volej(akce, extra, prvek) {
@@ -142,6 +158,19 @@ async function pridat() {
 
 const toastPuvodni = toast;
 toast = text => { document.querySelectorAll('.toast').forEach(t => t.remove()); toastPuvodni(text); };   // jen jedna hláška najednou
+const osobaObj = o => typeof o === 'string' ? { jmeno: o, email: '' } : o;   // starší uložená data: jen jména
+async function pridatCloveka() {
+  const jmeno = $('novyJmeno').value.replace(/\s+/g, ' ').trim(), email = $('novyEmail').value.trim();
+  if (!/^[\p{L}][\p{L}'’.-]+(?: +[\p{L}][\p{L}'’.-]+)+$/u.test(jmeno)) { zprava('chyba', 'Napiš jméno i příjmení, např. Jan Novák.'); $('novyJmeno').focus(); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { zprava('chyba', 'Napiš celý e-mail (např. jan@seznam.cz), přijde na něj odkaz.'); $('novyEmail').focus(); return; }
+  const k = $('novyOrg').value || (data.organizace[0] && data.organizace[0].k);
+  if (!k) { zprava('chyba', 'Chybí firma, za kterou se doklady posílají. Napiš Víťovi.'); return; }
+  if (await volej('zakazky_osoba_pridat', { k, jmeno, email }, $('pridatClovek'))) {
+    $('novyJmeno').value = ''; $('novyEmail').value = '';
+    zprava('ok', '✓ ' + jmeno + ' přidán(a), odkaz s návodem odešel na ' + email + '. Teď mu v tabulce zaškrtni zakázky.');
+  }
+}
+
 const slovoDokl = n => n + ' ' + (n === 1 ? 'doklad' : n >= 2 && n <= 4 ? 'doklady' : 'dokladů');
 
 function vykresli() {
@@ -149,7 +178,11 @@ function vykresli() {
   const aktivni = data.zakazky.filter(z => z.aktivni);
   const ukoncene = data.zakazky.filter(z => !z.aktivni);
   const lide = [];
-  data.organizace.forEach(o => o.osoby.forEach(j => lide.push({ klic: o.k + '|' + j, jmeno: j, org: o })));
+  data.organizace.forEach(o => o.osoby.map(osobaObj).forEach(x => lide.push({ klic: o.k + '|' + x.jmeno, jmeno: x.jmeno, email: x.email || '', odeslano: x.odeslano || '', org: o })));
+  // Firma pro nového odesílatele: výběr jen když jich je víc
+  const so = $('novyOrg'), v = so.value;
+  so.innerHTML = data.organizace.map(o => '<option value="' + esc(o.k) + '">za ' + esc(o.jmeno) + '</option>').join('');
+  so.hidden = data.organizace.length < 2; if (v) so.value = v;
   const t = $('tabulka');
   if (!lide.length && !aktivni.length) {
     t.innerHTML = '<tr><td class="prazdne">Zatím tu nejsou zakázky ani odesílatelé. Začni nahoře založením první zakázky.</td></tr>';
@@ -169,7 +202,9 @@ function vykresli() {
     lide.forEach(c => {
       if (viceOrg && c.org.k !== org) { org = c.org.k; h += '<tr class="org"><td colspan="' + (aktivni.length + 2) + '">' + esc(c.org.jmeno) + '</td></tr>'; }
       const vse = data.vse.includes(c.klic);
-      h += '<tr><td class="clovek">' + esc(c.jmeno) + '</td>' +
+      h += '<tr><td class="clovek">' + esc(c.jmeno) + '<small>' + (c.email ? esc(c.email) + (c.odeslano ? ' · odkaz poslán ' + esc(c.odeslano) : '') : 'bez e-mailu') + '</small>' +
+        '<span class="akce"><button data-odkaz="' + esc(c.klic) + '">' + (c.odeslano ? 'poslat odkaz znovu' : 'poslat odkaz') + '</button>' +
+        '<button class="odebrat" data-odebrat="' + esc(c.klic) + '">odebrat</button></span></td>' +
         '<td class="vse"><input type="checkbox" class="ch" data-vse="' + esc(c.klic) + '"' + (vse ? ' checked' : '') + ' title="Vidí všechny zakázky"></td>';
       aktivni.forEach(z => {
         const ma = z.lide.includes(c.klic);
@@ -179,7 +214,7 @@ function vykresli() {
       if (!aktivni.length) h += '<td></td>';
       h += '</tr>';
     });
-    if (!lide.length) h += '<tr><td colspan="' + (aktivni.length + 2) + '" class="prazdne">Zatím žádní odesílatelé. Objeví se tu, jakmile je přidá účetní nebo pošlou první doklad.</td></tr>';
+    if (!lide.length) h += '<tr><td colspan="' + (aktivni.length + 2) + '" class="prazdne">Zatím žádní odesílatelé. Přidej je níže (jméno a e-mail).</td></tr>';
     t.innerHTML = h + '</tbody>';
   }
   // Ukončené zakázky
@@ -201,8 +236,26 @@ document.addEventListener('change', async e => {
   if (ok) toast('✓ Uloženo');
 });
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-ukoncit],[data-obnovit],[data-smazat],[data-prejmenovat]');
+  const b = e.target.closest('[data-ukoncit],[data-obnovit],[data-smazat],[data-prejmenovat],[data-odkaz],[data-odebrat]');
   if (!b) return;
+  if (b.dataset.odkaz || b.dataset.odebrat) {
+    const klic = b.dataset.odkaz || b.dataset.odebrat, i = klic.indexOf('|'), k = klic.slice(0, i), jmeno = klic.slice(i + 1);
+    if (b.dataset.odkaz) {
+      const o = data.organizace.find(x => x.k === k), x = o && o.osoby.map(osobaObj).find(y => y.jmeno === jmeno);
+      let email = x && x.email;
+      if (!email) {
+        const td = b.closest('td'); let inp = td.querySelector('input[type=email]');
+        if (!inp) { inp = document.createElement('input'); inp.type = 'email'; inp.placeholder = 'E-mail'; inp.style.cssText = 'display:block;margin-top:4px;padding:5px 7px;font-size:.85rem'; td.append(inp); inp.focus(); b.textContent = 'odeslat'; return; }
+        email = inp.value.trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { zprava('chyba', 'Napiš celý e-mail.'); inp.focus(); return; }
+      }
+      if (await volej('zakazky_poslat_odkaz', { k, jmeno, email }, b)) zprava('ok', '✓ Odkaz s návodem odešel na ' + email + '.');
+    } else {
+      if (!b.dataset.potvrdit) { b.dataset.potvrdit = '1'; b.textContent = 'opravdu odebrat?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.potvrdit; b.textContent = 'odebrat'; } }, 4000); return; }
+      if (await volej('zakazky_osoba_odebrat', { k, jmeno }, b)) toast(jmeno + ' odebrán(a).');
+    }
+    return;
+  }
   if (b.dataset.prejmenovat) return prejmenovat(b);
   if (b.dataset.ukoncit) {
     const z = data.zakazky.find(x => x.id === b.dataset.ukoncit);

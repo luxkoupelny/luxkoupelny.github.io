@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 11:30 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZAKAZKY = '2026-12-21 11:30';
+// VERZE 2026-12-21 18:30 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZAKAZKY = '2026-12-21 18:30';
 /**
  * LUX Koupelny – Zakazky.gs
  * ----------------------------------------------------------------------------
@@ -12,6 +12,7 @@ const VERZE_ZAKAZKY = '2026-12-21 11:30';
  *  - Ke každému dokladu se uloží ID zakázky (list Příjem, sloupec Zakázka); Doklady účetní ji ukazují a filtrují.
  *
  * List „Zakázky“: ID | Název | Aktivní | Kdo na ní pracuje („kód organizace|Jméno Příjmení“, oddělené novým řádkem) | Založeno
+ * Kolja tu i přidává a odebírá odesílatele (jméno + e-mail → odkaz s návodem e-mailem, stejný jako z Doklady účetní).
  * Vlastnost ZAKAZKY_VSE: JSON seznam osob („kód|jméno“), které vidí všechny zakázky.
  */
 
@@ -128,6 +129,43 @@ function upravZakazky_(ss, p) {
       sh.getRange(z.radek, ZK.LIDE).setValue(lide.join('\n'));
       return;
     }
+    case 'zakazky_osoba_pridat': {
+      // Kolja přidá odesílatele (jméno + e-mail) a hned mu odejde odkaz s návodem; vybrané zakázky se rovnou přiřadí
+      const od = listOdesilatelu_();
+      const r = radekPodleKodu_(od, p.k);
+      const jmeno = String(p.jmeno || '').replace(/\s+/g, ' ').trim();
+      if (!platneJmenoOsoby_(jmeno)) throw new Error('Zadej jméno i příjmení, např. Jan Novák.');
+      const email = emaily_(p.email).split(', ')[0] || '';
+      if (!email) throw new Error('Zadej e-mail, přijde na něj odkaz s návodem.');
+      posliOdkazOsobe_(od, r, jmeno, email);   // nejdřív e-mail: když neodejde, nic se nepřidá
+      pridejOsobu_(od, r, jmeno, email);
+      const klic = p.k + '|' + jmeno;
+      vse.filter(z => (p.zakazky || []).indexOf(z.id) >= 0 && z.lide.indexOf(klic) < 0)
+        .forEach(z => sh.getRange(z.radek, ZK.LIDE).setValue(z.lide.concat([klic]).join('\n')));
+      return;
+    }
+    case 'zakazky_poslat_odkaz': {
+      const od = listOdesilatelu_();
+      const r = radekPodleKodu_(od, p.k);
+      const o = nactiOsoby_(od, r).find(x => x.jmeno === String(p.jmeno || '').trim());
+      if (!o) throw new Error('Odesílatel nenalezen. Obnov stránku.');
+      const email = emaily_(p.email || o.email).split(', ')[0] || '';
+      if (!email) throw new Error('U ' + o.jmeno + ' chybí e-mail. Doplň ho a pošli znovu.');
+      posliOdkazOsobe_(od, r, o.jmeno, email);
+      if (email !== o.email) pridejOsobu_(od, r, o.jmeno, email);   // doplněný / opravený e-mail se uloží
+      return;
+    }
+    case 'zakazky_osoba_odebrat': {
+      // Odebrat odesílatele: zmizí z organizace i ze všech zakázek (jeho odkaz s jménem pak jméno nevyplní)
+      const od = listOdesilatelu_();
+      const r = radekPodleKodu_(od, p.k);
+      const jmeno = String(p.jmeno || '').trim();
+      ulozOsoby_(od, r, nactiOsoby_(od, r).filter(x => x.jmeno !== jmeno));
+      const klic = p.k + '|' + jmeno;
+      vse.filter(z => z.lide.indexOf(klic) >= 0).forEach(z => sh.getRange(z.radek, ZK.LIDE).setValue(z.lide.filter(x => x !== klic).join('\n')));
+      PropertiesService.getScriptProperties().setProperty('ZAKAZKY_VSE', JSON.stringify(zakazkyVse_().filter(x => x !== klic)));
+      return;
+    }
     case 'zakazky_vse': {
       const o = osoba();
       const l = zakazkyVse_().filter(x => x !== o);
@@ -156,9 +194,10 @@ function prehledZakazek_(ss) {
   const pocty = pocetDokladuZakazek_(ss);
   const zakazky = nactiZakazky_(ss).map(z => ({ id: z.id, nazev: z.nazev, aktivni: z.aktivni, lide: z.lide, doklady: pocty[z.id] || 0 }));
   const sh = ss.getSheetByName(LIST_ODESILATELE);
+  const odeslane = odeslaneOdkazy_(ss);   // kdy komu odešel odkaz
   const organizace = !sh || sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, OD_HLAVICKA.length).getValues()
     .filter(r => String(r[OD.JMENO - 1]).trim() && r[OD.KOD - 1] && r[OD.AKTIVNI - 1] === true)
-    .map(r => ({ k: String(r[OD.KOD - 1]), jmeno: String(r[OD.JMENO - 1]).trim(), osoby: rozdelOsoby_(r[OD.OSOBY - 1]) }))
+    .map(r => ({ k: String(r[OD.KOD - 1]), jmeno: String(r[OD.JMENO - 1]).trim(), osoby: osobySOdeslanim_(r[OD.OSOBY - 1], odeslane) }))
     .sort((a, b) => a.jmeno.localeCompare(b.jmeno, 'cs'));
   return { zakazky, organizace, vse: zakazkyVse_(), bez: pocty[BEZ_ZAKAZKY] || 0 };
 }
