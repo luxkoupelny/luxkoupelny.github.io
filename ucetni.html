@@ -714,8 +714,12 @@ function rozpisDoFormulare(f, z) {
     if (!h.length || h.some(r => Number.isNaN(r.zaklad) || Number.isNaN(r.dan))) { text.textContent = h.length ? 'Zadejte čísla.' : 'Bez rozpisu DPH'; return; }
     const soucet = r2(h.reduce((a, r) => a + (r.zaklad || 0) + (r.dan || 0), 0));
     const rozdil = c === null || Number.isNaN(c) ? null : r2(Math.abs(c - soucet));
-    text.textContent = 'Základ + DPH = ' + kc(soucet) + (rozdil === null ? '' : ' · rozdíl ' + kc(rozdil) + (rozdil > 0 && rozdil <= 0.5 ? ' (zaokrouhlení)' : ''));
-    if (rozdil > 0.5) text.style.color = '#b3261e';
+    const mez = Number.isInteger(c) ? 0.5 : 0.03;   // částka v celých Kč může být zaokrouhlená
+    text.textContent = 'Základ + DPH = ' + kc(soucet) + (rozdil === null ? '' : ' · rozdíl ' + kc(rozdil) + (rozdil > 0 && rozdil <= mez ? ' (zaokrouhlení)' : ''));
+    // Stejná pravidla jako na serveru: DPH × základ × sazba nejvýš 0,03 Kč
+    const spatne = h.filter(r => r.sazba && r.zaklad !== null && r.dan !== null && Math.abs(r.dan - r2(r.zaklad * r.sazba / 100)) > 0.031);
+    spatne.forEach(r => { text.textContent += ' · DPH ' + r.sazba + ' % má být ' + kc(r2(r.zaklad * r.sazba / 100)); });
+    if (rozdil > mez || spatne.length) text.style.color = '#b3261e';
   };
   const pridej = (sazba, zaklad, dan) => {
     const prvniRadek = !radky.length;

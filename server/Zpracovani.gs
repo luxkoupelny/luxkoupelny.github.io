@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 22:35 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-21 22:35';
+// VERZE 2026-12-21 22:45 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-21 22:45';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -337,14 +337,15 @@ function textDopoctu_(sazba, o, castka, mena) {
   return 'AI: DPH ' + sazba + ' % dopočítaná ze základu, rozdíl ' + castkaText_(Math.abs(Math.round((castka - soucet) * 100) / 100)) + ' ' + (kod === 'CZK' ? 'Kč' : kod);
 }
 
-const TOLERANCE_DPH = 0.10;           // DPH × základ × sazba: haléřové rozdíly (zaokrouhlení po řádcích)
-const TOLERANCE_ZAOKROUHLENI = 0.50;  // základ + DPH × částka: zaokrouhlení na celé Kč (hotovost)
+const TOLERANCE_DPH = 0.03;           // DPH na dokladu × vypočtená (základ × sazba): nejvýš 3 haléře
+const TOLERANCE_ZAOKROUHLENI = 0.50;  // základ + DPH × částka v celých Kč (zaokrouhlení); u částky s haléři platí TOLERANCE_DPH
 const RE_UPOZORNENI_DPH = /^(Rozpis DPH \(|DPH \d+ % (neodpovídá|na dokladu)|Základ \+ DPH|Chybí (DPH|základ DPH) \d+ %|AI: DPH \d+ % dopočítaná)/;
 
 /**
  * Kontrola rozpisu DPH. Pravidla:
  *  1. U každé sazby musí DPH odpovídat základu (základ × sazba, tolerance TOLERANCE_DPH).
- *  2. Součet základů a DPH smí být od částky jinak nejvýš o zaokrouhlení na celé Kč (TOLERANCE_ZAOKROUHLENI).
+ *  2. Součet základů a DPH smí být od částky jinak nejvýš o zaokrouhlení na celé Kč (TOLERANCE_ZAOKROUHLENI);
+ *     částka s haléři zaokrouhlená není, tam platí TOLERANCE_DPH.
  *  3. Chybí-li jen výše DPH a dopočítaná daň na částku sedí, doplní se (jen informace, ne upozornění).
  * o = { z21, d21, z12, d12, z0 } (čísla nebo ''), dopočítanou daň zapíše přímo do o. Vrací { texty, problem }.
  */
@@ -357,7 +358,8 @@ function kontrolaRozpisuDph_(o, castka, mena) {
   const chybi = sazby.filter(([s, z, d]) => cislo(o[z]) && Math.abs(o[z] * s / 100) > TOLERANCE_DPH && !o[d]);
   const soucet = dopocet => r2(sazby.reduce((a, [, z, d]) => a + (Number(o[z]) || 0) + (Number(o[d]) || 0), Number(o.z0) || 0) +
     (dopocet ? chybi.reduce((a, [s, z]) => a + r2(o[z] * s / 100), 0) : 0));
-  const sedi = x => Math.abs(x - castka) <= TOLERANCE_ZAOKROUHLENI + 0.005;
+  const mez = Number.isInteger(castka) ? TOLERANCE_ZAOKROUHLENI : TOLERANCE_DPH;
+  const sedi = x => Math.abs(x - castka) <= mez + 0.001;
   if (chybi.length) {
     if (cislo(castka) && sedi(soucet(true))) {
       chybi.forEach(([s, z, d]) => { o[d] = r2(o[z] * s / 100); });
@@ -369,7 +371,7 @@ function kontrolaRozpisuDph_(o, castka, mena) {
     if (!cislo(o[d]) || !o[d]) return;
     if (!cislo(o[z]) || !o[z]) { if (Math.abs(o[d]) > TOLERANCE_DPH) { chyba('Chybí základ DPH ' + s + ' % (DPH ' + castkaText_(o[d]) + ')'); neuplny = true; } return; }
     const ma = r2(o[z] * s / 100);
-    if (Math.abs(o[d] - ma) > TOLERANCE_DPH + 0.005) chyba('DPH ' + s + ' % neodpovídá základu ' + castkaText_(o[z]) + ' (na dokladu ' + castkaText_(o[d]) + ', má být ' + castkaText_(ma) + ')');
+    if (Math.abs(o[d] - ma) > TOLERANCE_DPH + 0.001) chyba('DPH ' + s + ' % neodpovídá základu ' + castkaText_(o[z]) + ' (na dokladu ' + castkaText_(o[d]) + ', má být ' + castkaText_(ma) + ')');
   });
   if (!neuplny && cislo(castka) && !sedi(soucet(false))) chyba('Základ + DPH (' + castkaText_(soucet(false)) + ') nesedí na částku ' + castkaText_(castka));
   return v;
@@ -1494,7 +1496,7 @@ function smazatDoklady_(doklady, podminka) {
 function migrace_(ss) {
   const props = PropertiesService.getScriptProperties();
   const verze = Number(props.getProperty('MIGRACE') || 0);
-  if (verze >= 6) return;
+  if (verze >= 7) return;
   const dk = pripravListDoklady_(ss);
   if (verze < 1 && dk.getLastRow() > 1) {
     const rozsah = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length);
@@ -1595,4 +1597,20 @@ function migrace_(ss) {
     if (zmena) mesiceZastarale_();
   }
   props.setProperty('MIGRACE', '6');
+  // 7: přísnější tolerance DPH (3 haléře) – znovu zkontrolovat nezaúčtované doklady; schváleným se nové upozornění nepřidává
+  if (verze < 7 && dk.getLastRow() > 1) {
+    const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
+    let zmena = false;
+    data.forEach((r, i) => {
+      const pred = String(r[DK.UPOZORNENI - 1] || '');
+      if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.ZAUCTOVANO - 1] || r[DK.KONTROLA - 1] || /^Vyřešeno: /.test(pred)) return;
+      prekontrolujDphRadku_(r);
+      if (String(r[DK.UPOZORNENI - 1]) === pred) return;
+      prepocitejUpozorneni_(r, {});
+      [DK.UPOZORNENI, DK.ZAVAZNOST].forEach(c => dk.getRange(i + 2, c).setValue(r[c - 1]));
+      zmena = true;
+    });
+    if (zmena) mesiceZastarale_();
+  }
+  props.setProperty('MIGRACE', '7');
 }
