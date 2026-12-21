@@ -2,15 +2,17 @@
 <html lang="cs">
 <head>
   <meta charset="utf-8">
+  <script>/* Starý samostatný odkaz Kolji (…&t=…) → aplikace LUX s dlaždicemi; z dlaždice se otevírá s &z=1 */
+  if (/[?&]t=/.test(location.search) && !/[?&]z=1/.test(location.search)) location.replace('lux.html' + location.search);</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#13253d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Zakázky">
+  <meta name="apple-mobile-web-app-title" content="Zakázky a lidé">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="styl.css">
-  <title>Zakázky – LUX Koupelny</title>
+  <title>Zakázky a lidé – LUX Koupelny</title>
   <style>
     .karta { max-width: 1180px; padding: 18px 26px 26px; }
     .horni { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #e6e9ee; padding-bottom: 12px; margin-bottom: 14px; }
@@ -106,7 +108,7 @@
 <div class="karta">
   <div class="horni">
     <img class="logo" src="logo.png" alt="LUX Koupelny">
-    <h1>Zakázky</h1>
+    <h1>Zakázky a lidé</h1>
     <button class="obnovit" id="obnovit" title="Načíst znovu">↻ Obnovit</button>
   </div>
   <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Zakázky – kdo na čem pracuje“.</p></div>

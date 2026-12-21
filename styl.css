@@ -78,3 +78,6 @@ textarea { min-height: 52px; }
 .zak-volba.vybrana { border-color: #1f7a3a; background: #e8f5eb; color: #1a5e2b; font-weight: 700; }
 .zak-volba.bez { font-size: .9rem; color: var(--seda); }
 .zak-volba.bez.vybrana { color: #1a5e2b; }
+/* Odkaz zpět na dlaždice aplikace LUX (jen u Kolji) */
+.zpet { display: inline-block; margin: 0 0 6px; padding: 5px 12px; border-radius: 16px; background: var(--svetla); color: var(--modra); text-decoration: none; font-weight: 600; font-size: .9rem; }
+.karta { position: relative; }
