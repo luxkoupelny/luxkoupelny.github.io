@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 22:20 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-21 22:20';
+// VERZE 2026-12-21 22:35 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-21 22:35';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -1008,6 +1008,12 @@ function opravDoklad_(p) {
       r[DK.ZAKLAD0 - 1] = typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : '';
     }
   }
+  // Rozpis DPH zadaný ručně: [{ sazba: 21 | 12 | 0, zaklad, dan }]; u přenesené daňové povinnosti se nepoužije
+  if (Array.isArray(p.dph) && !r[DK.PDP - 1]) {
+    p.dph.forEach(x => { if (!x || [21, 12, 0].indexOf(x.sazba) < 0) throw new Error('Neplatná sazba DPH.'); });
+    const o = rozpisDph_(p.dph);
+    [[DK.ZAKLAD21, o.z21], [DK.DPH21, o.d21], [DK.ZAKLAD12, o.z12], [DK.DPH12, o.d12], [DK.ZAKLAD0, o.z0]].forEach(([c, h]) => { r[c - 1] = h; });
+  }
   if (p.splatnost !== undefined) r[DK.SPLATNOST - 1] = datumZTextu_(p.splatnost) || '';
   if (p.vs !== undefined) r[DK.VS - 1] = String(p.vs).replace(/\D/g, '').slice(0, 10);
   if (p.ucet !== undefined) {
@@ -1045,7 +1051,8 @@ function prepocitejUpozorneni_(r, p) {
     pryc(/^(Chybí částka|Součet položek .*)$/);
     if (typeof r[DK.CASTKA - 1] !== 'number') texty.push('Chybí částka');
   }
-  if (p.castka !== undefined || p.pdp !== undefined) {   // rozpis DPH proti opravené částce
+  if (Array.isArray(p.dph)) pryc(/^(AI: DPH \d+ % dopočítaná|Sazba DPH )/);   // rozpis zadala účetní, dopočet už neplatí
+  if (p.castka !== undefined || p.pdp !== undefined || Array.isArray(p.dph)) {   // rozpis DPH proti opravené částce
     if (r[DK.PDP - 1]) pryc(RE_UPOZORNENI_DPH);
     else { r[DK.UPOZORNENI - 1] = texty.join('; '); prekontrolujDphRadku_(r); texty = String(r[DK.UPOZORNENI - 1]).split('; ').filter(Boolean); }
   }
