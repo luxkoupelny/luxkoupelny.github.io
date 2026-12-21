@@ -65,6 +65,41 @@
     .ok-znak { color: #1a5e2b; font-size: .8rem; margin-left: 4px; }
     .pata { color: #8a96a6; font-size: .82rem; margin-top: 14px; line-height: 1.45; }
     @media (max-width: 600px) { .karta { padding: calc(12px + env(safe-area-inset-top)) 10px 16px; } .horni .logo { width: 80px; } }
+    /* Počítač: jemnější, drobnější vzhled (mobil beze změny) */
+    @media (min-width: 801px) {
+      html { font-size: 13.5px; }
+      .karta { max-width: 1100px; padding: 14px 22px 20px; }
+      .horni { padding-bottom: 8px; margin-bottom: 10px; }
+      .horni .logo { width: 80px; }
+      .horni h1 { font-size: 1.15rem; }
+      .horni .obnovit { font-size: .8rem; padding: 5px 10px; }
+      .uvod { font-size: .85rem; margin-bottom: 12px; line-height: 1.45; }
+      .pridavani { gap: 12px; margin-bottom: 16px; }
+      .nova { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 10px; background: #fcfaf5; }
+      .nova label { width: 100%; font-size: .85rem; margin-bottom: 1px; }
+      .nova input, .nova select { flex: 1 1 110px; min-width: 0; width: auto; font-size: .85rem !important; padding: 6px 9px !important; border-radius: 7px; }
+      .nova button { flex: 0 0 auto; width: auto; margin: 0; padding: 7px 14px; font-size: .85rem; border-radius: 7px; }
+      h2 { font-size: .95rem; margin: 4px 0 8px; }
+      .obal { border-radius: 10px; display: inline-block; max-width: 100%; vertical-align: top; }
+      table { width: auto; font-size: .85rem; }
+      th, td { padding: 5px 12px; }
+      th:first-child, td:first-child { min-width: 260px; }
+      th.zak { min-width: 110px; max-width: 170px; }
+      thead th { font-size: .8rem; }
+      .clovek { font-weight: 600; }
+      .clovek small { display: inline; margin-left: 6px; font-size: .72rem; }
+      .clovek .akce { display: inline; margin-left: 6px; }
+      .clovek .akce button { font-size: .7rem; opacity: 0; }
+      tr:hover .clovek .akce button, .clovek .akce button[data-potvrdit] { opacity: 1; }
+      .ch { width: 17px; height: 17px; }
+      tr.org td { font-size: .7rem; padding: 4px 12px; }
+      .ukoncene { margin-top: 14px; padding: 6px 12px; font-size: .85rem; border-radius: 10px; }
+      .uk .tlacitko.male { font-size: .75rem; padding: 4px 9px; }
+      .pata { font-size: .75rem; margin-top: 10px; }
+      .plocha { font-size: .82rem; padding: 6px 12px; }
+      .plocha .tlacitko { font-size: .85rem; padding: 8px; margin: 6px 0; }
+      .zprava { padding: 8px 10px; font-size: .85rem; margin: 8px 0; }
+    }
   </style>
 </head>
 <body>
