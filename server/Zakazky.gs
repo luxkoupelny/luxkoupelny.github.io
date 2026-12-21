@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 18:30 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZAKAZKY = '2026-12-21 18:30';
+// VERZE 2026-12-21 22:15 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZAKAZKY = '2026-12-21 22:15';
 /**
  * LUX Koupelny – Zakazky.gs
  * ----------------------------------------------------------------------------
@@ -80,6 +80,7 @@ function apiZakazky_(p) {
   const t = PropertiesService.getScriptProperties().getProperty('KLIENT_TOKEN');
   if (!t || p.t !== t) throw new Error('Odkaz je neplatný. Požádejte o nový.');
   const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  if (p.akce === 'zakazky_rozcestnik') return rozcestnik_(ss);
   if (p.akce !== 'zakazky_prehled') {
     const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
     try { upravZakazky_(ss, p); } finally { lock.releaseLock(); }
@@ -203,17 +204,65 @@ function prehledZakazek_(ss) {
 }
 
 // ============================================================================
+// APLIKACE LUX PRO KOLJU (lux.html): rozcestník Poslat doklad / Zaplatit / Zakázky a lidé
+// ============================================================================
+/** Stav pro dlaždice a Koljův odkaz na odesílání (organizace + jméno). */
+function rozcestnik_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  const email = String(props.getProperty('KLIENT_EMAIL') || '').toLowerCase().split(/[,\s]+/).filter(Boolean);
+  const z = prehledZakazek_(ss);
+  // Kolja mezi odesílateli: podle e-mailu klienta, jinak podle jména
+  let k = '', j = '';
+  z.organizace.forEach(o => o.osoby.forEach(x => {
+    if (!j && x.email && email.indexOf(String(x.email).toLowerCase()) >= 0) { k = o.k; j = x.jmeno; }
+  }));
+  if (!j) z.organizace.forEach(o => o.osoby.forEach(x => { if (!j && /^Kolj/i.test(x.jmeno)) { k = o.k; j = x.jmeno; } }));
+  if (!k && z.organizace.length) k = z.organizace[0].k;
+  let po = 0, tyden = 0, celkem = 0;
+  try {
+    const tz = Session.getScriptTimeZone(), ted = new Date();
+    const dnes = Utilities.formatDate(ted, tz, 'yyyy-MM-dd'), za7 = Utilities.formatDate(new Date(ted.getTime() + 7 * 864e5), tz, 'yyyy-MM-dd');
+    platbyKZaplaceni_(ss, true).forEach(pl => {
+      celkem++;
+      if (pl.splatnost && pl.splatnost < dnes) po++;
+      else if (pl.splatnost && pl.splatnost <= za7) tyden++;
+    });
+  } catch (e) { /* Platby.gs chybí */ }
+  return { k, j, platby: { po, tyden, celkem },
+    zakazky: { aktivni: z.zakazky.filter(x => x.aktivni).length, lide: z.organizace.reduce((n, o) => n + o.osoby.length, 0) } };
+}
+
+// ============================================================================
 // SPRÁVA: odkaz na stránku Zakázky pro Kolju
 // ============================================================================
 function odkazZakazek_() {
   const o = typeof odkazKlienta_ === 'function' ? odkazKlienta_() : '';   // Platby.gs (token KLIENT_TOKEN)
   return o ? o.replace('platby.html?', 'zakazky.html?') : '';
 }
+/** Odkaz na Koljovu aplikaci LUX (rozcestník). */
+function odkazRozcestniku_() {
+  const o = typeof odkazKlienta_ === 'function' ? odkazKlienta_() : '';
+  return o ? o.replace('platby.html?', 'lux.html?') : '';
+}
 
 function spravaZakazky_(p) {
-  if (p.akce !== 'sprava_zakazky_odkaz') throw new Error('Neznámá akce.');
   const email = PropertiesService.getScriptProperties().getProperty('KLIENT_EMAIL');
   if (!email) throw new Error('Nejdřív uložte e-mail Kolji (Nastavení → Platby k úhradě – Kolja).');
+  if (p.akce === 'sprava_zakazky_rozcestnik') {
+    const odkaz = odkazRozcestniku_();
+    if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do Správy.');
+    const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:600px">' +
+      '<p>Ahoj Koljo,</p><p>všechno máš teď v jedné aplikaci <b>LUX</b>: <b>Poslat doklad</b>, <b>Zaplatit</b> (platby s QR kódem) a <b>Zakázky a lidé</b>.</p>' +
+      '<p><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít aplikaci LUX</a></p>' +
+      '<p><b>Ikona na plochu iPhonu:</b> otevři odkaz v Safari → tlačítko Sdílet (čtvereček se šipkou) → <b>Přidat na plochu</b>.<br>' +
+      '<b>Na počítači:</b> v Chrome nebo Edge klikni vpravo v adresním řádku na ikonu <b>Instalovat</b>.</p>' +
+      '<p>Dosavadní ikony můžeš smazat, ale nemusíš – fungují dál.</p>' +
+      '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>Víťa</p></div>';
+    MailApp.sendEmail({ to: email, subject: 'Aplikace LUX – vše na jednom místě', htmlBody: html,
+      body: 'Ahoj Koljo,\nvšechno máš teď v jedné aplikaci LUX: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.\n\nDíky\nVíťa', name: 'LUX Koupelny' });
+    return { hlaska: 'Odkaz na aplikaci LUX odeslán na ' + email + '.' };
+  }
+  if (p.akce !== 'sprava_zakazky_odkaz') throw new Error('Neznámá akce.');
   const odkaz = odkazZakazek_();
   if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do Správy.');
   const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:600px">' +

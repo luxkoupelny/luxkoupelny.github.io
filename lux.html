@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13253d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="LUX">
+  <link rel="apple-touch-icon" href="ikona-180.png">
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="styl.css">
+  <title>LUX</title>
+  <style>
+.karta { max-width: 980px; padding: 20px 26px 26px; }
+.horni { display:flex; align-items:center; justify-content:center; gap:16px; border-bottom:1px solid #e6e9ee; padding-bottom:12px; margin-bottom:18px; }
+.horni .logo { width: 100px; margin:0; }
+.horni h1 { margin:0; font-size:1.35rem; }
+.horni .pod { color: var(--seda); font-size:.9rem; margin-top:2px; }
+.dlazdice { display:grid; grid-template-columns: repeat(3, 1fr); gap:18px; }
+.dl { position:relative; display:flex; flex-direction:column; gap:8px; text-decoration:none; color:var(--modra); background:#fff; border:1px solid #dfe3e8; border-top:5px solid var(--b); border-radius:16px; padding:22px 20px 18px; box-shadow:0 2px 8px rgba(19,37,61,.07); min-height:170px; cursor:pointer; }
+.dl:hover { box-shadow:0 6px 18px rgba(19,37,61,.15); transform: translateY(-1px); }
+.dl .ik { font-size:2.6rem; line-height:1; }
+.dl .n { font-size:1.35rem; font-weight:700; }
+.dl .p { color:var(--seda); font-size:.92rem; line-height:1.4; }
+.dl .st { margin-top:auto; display:flex; gap:6px; flex-wrap:wrap; }
+.st span { font-size:.8rem; font-weight:700; padding:3px 9px; border-radius:20px; background:#eef1f5; color:var(--seda); }
+.st .cer { background:#fdecea; color:#b3261e; } .st .zel { background:#e8f5eb; color:#1a5e2b; } .st .ora { background:#fff4e0; color:#8a4b00; }
+.dl .tip { font-size:.75rem; color:#8a96a6; }
+.pata { color:#8a96a6; font-size:.8rem; margin-top:18px; text-align:center; }
+@media (max-width: 700px) {
+  .dlazdice { grid-template-columns: 1fr; gap:12px; }
+  .dl { min-height:0; flex-direction:row; flex-wrap:wrap; align-items:center; padding:16px; gap:4px 14px; border-top-width:1px; border-left:6px solid var(--b); }
+  .dl .ik { font-size:2.2rem; } .dl .txt { flex:1; } .dl .n { font-size:1.2rem; } .dl .p { font-size:.85rem; }
+  .dl .st { width:100%; margin-top:6px; } .horni .logo { width:80px; }
+}
+.dl .ik svg { display:block; width:2.6rem; height:2.6rem; }
+@media (max-width:700px){ .dl .ik svg { width:2.3rem; height:2.3rem; } }
+.dl { align-items:center; text-align:center; justify-content:center; }
+.dl .st { justify-content:center; margin-top:auto; }
+@media (max-width:700px){ .dl { justify-content:center; } .dl .txt { flex:0 0 auto; } .dl .st { margin-top:6px; } }
+.dl { text-decoration: none; }
+  </style>
+</head>
+<body>
+<!-- Aplikace LUX pro Kolju: rozcestník Poslat doklad / Zaplatit / Zakázky a lidé. Odkaz ?s=…&d=…&t=<KLIENT_TOKEN> -->
+<div class="karta">
+  <div class="horni"><img class="logo" src="logo.png" alt="LUX Koupelny"></div>
+  <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Aplikace LUX – vše na jednom místě“.</p></div>
+  <div id="aplikace" hidden>
+    <div class="dlazdice">
+      <a class="dl" id="dlDoklad" style="--b:#1f7a3a"><span class="ik">📷</span><div class="txt"><div class="n">Poslat doklad</div></div><div class="st" id="stDoklad"></div></a>
+      <a class="dl" id="dlPlatby" style="--b:#c76a12"><span class="ik"><svg class="qr" viewBox="-1 -1 23 23" width="44" height="44" shape-rendering="crispEdges"><rect x="-1" y="-1" width="23" height="23" fill="#fff"/><rect x="0" y="0" width="7" height="7" fill="#13253d"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#13253d"/><rect x="14" y="0" width="7" height="7" fill="#13253d"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3" fill="#13253d"/><rect x="0" y="14" width="7" height="7" fill="#13253d"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3" fill="#13253d"/><rect x="8" y="0" width="1" height="1" fill="#13253d"/><rect x="10" y="0" width="1" height="1" fill="#13253d"/><rect x="8" y="1" width="1" height="1" fill="#13253d"/><rect x="9" y="1" width="1" height="1" fill="#13253d"/><rect x="11" y="1" width="1" height="1" fill="#13253d"/><rect x="12" y="1" width="1" height="1" fill="#13253d"/><rect x="8" y="3" width="1" height="1" fill="#13253d"/><rect x="9" y="4" width="1" height="1" fill="#13253d"/><rect x="12" y="4" width="1" height="1" fill="#13253d"/><rect x="8" y="5" width="1" height="1" fill="#13253d"/><rect x="10" y="6" width="1" height="1" fill="#13253d"/><rect x="12" y="6" width="1" height="1" fill="#13253d"/><rect x="10" y="7" width="1" height="1" fill="#13253d"/><rect x="11" y="7" width="1" height="1" fill="#13253d"/><rect x="12" y="7" width="1" height="1" fill="#13253d"/><rect x="1" y="8" width="1" height="1" fill="#13253d"/><rect x="3" y="8" width="1" height="1" fill="#13253d"/><rect x="5" y="8" width="1" height="1" fill="#13253d"/><rect x="6" y="8" width="1" height="1" fill="#13253d"/><rect x="15" y="8" width="1" height="1" fill="#13253d"/><rect x="0" y="9" width="1" height="1" fill="#13253d"/><rect x="3" y="9" width="1" height="1" fill="#13253d"/><rect x="4" y="9" width="1" height="1" fill="#13253d"/><rect x="7" y="9" width="1" height="1" fill="#13253d"/><rect x="9" y="9" width="1" height="1" fill="#13253d"/><rect x="10" y="9" width="1" height="1" fill="#13253d"/><rect x="11" y="9" width="1" height="1" fill="#13253d"/><rect x="14" y="9" width="1" height="1" fill="#13253d"/><rect x="16" y="9" width="1" height="1" fill="#13253d"/><rect x="18" y="9" width="1" height="1" fill="#13253d"/><rect x="2" y="10" width="1" height="1" fill="#13253d"/><rect x="3" y="10" width="1" height="1" fill="#13253d"/><rect x="5" y="10" width="1" height="1" fill="#13253d"/><rect x="6" y="10" width="1" height="1" fill="#13253d"/><rect x="7" y="10" width="1" height="1" fill="#13253d"/><rect x="9" y="10" width="1" height="1" fill="#13253d"/><rect x="10" y="10" width="1" height="1" fill="#13253d"/><rect x="12" y="10" width="1" height="1" fill="#13253d"/><rect x="15" y="10" width="1" height="1" fill="#13253d"/><rect x="3" y="11" width="1" height="1" fill="#13253d"/><rect x="5" y="11" width="1" height="1" fill="#13253d"/><rect x="6" y="11" width="1" height="1" fill="#13253d"/><rect x="10" y="11" width="1" height="1" fill="#13253d"/><rect x="11" y="11" width="1" height="1" fill="#13253d"/><rect x="13" y="11" width="1" height="1" fill="#13253d"/><rect x="16" y="11" width="1" height="1" fill="#13253d"/><rect x="20" y="11" width="1" height="1" fill="#13253d"/><rect x="2" y="12" width="1" height="1" fill="#13253d"/><rect x="3" y="12" width="1" height="1" fill="#13253d"/><rect x="6" y="12" width="1" height="1" fill="#13253d"/><rect x="9" y="12" width="1" height="1" fill="#13253d"/><rect x="10" y="12" width="1" height="1" fill="#13253d"/><rect x="11" y="12" width="1" height="1" fill="#13253d"/><rect x="12" y="12" width="1" height="1" fill="#13253d"/><rect x="14" y="12" width="1" height="1" fill="#13253d"/><rect x="15" y="12" width="1" height="1" fill="#13253d"/><rect x="17" y="12" width="1" height="1" fill="#13253d"/><rect x="20" y="12" width="1" height="1" fill="#13253d"/><rect x="8" y="13" width="1" height="1" fill="#13253d"/><rect x="10" y="13" width="1" height="1" fill="#13253d"/><rect x="11" y="13" width="1" height="1" fill="#13253d"/><rect x="12" y="13" width="1" height="1" fill="#13253d"/><rect x="14" y="13" width="1" height="1" fill="#13253d"/><rect x="15" y="13" width="1" height="1" fill="#13253d"/><rect x="16" y="13" width="1" height="1" fill="#13253d"/><rect x="18" y="13" width="1" height="1" fill="#13253d"/><rect x="20" y="13" width="1" height="1" fill="#13253d"/><rect x="8" y="14" width="1" height="1" fill="#13253d"/><rect x="12" y="14" width="1" height="1" fill="#13253d"/><rect x="13" y="14" width="1" height="1" fill="#13253d"/><rect x="15" y="14" width="1" height="1" fill="#13253d"/><rect x="18" y="14" width="1" height="1" fill="#13253d"/><rect x="19" y="14" width="1" height="1" fill="#13253d"/><rect x="10" y="15" width="1" height="1" fill="#13253d"/><rect x="11" y="15" width="1" height="1" fill="#13253d"/><rect x="12" y="15" width="1" height="1" fill="#13253d"/><rect x="14" y="15" width="1" height="1" fill="#13253d"/><rect x="15" y="15" width="1" height="1" fill="#13253d"/><rect x="16" y="15" width="1" height="1" fill="#13253d"/><rect x="17" y="15" width="1" height="1" fill="#13253d"/><rect x="18" y="15" width="1" height="1" fill="#13253d"/><rect x="20" y="15" width="1" height="1" fill="#13253d"/><rect x="8" y="16" width="1" height="1" fill="#13253d"/><rect x="12" y="16" width="1" height="1" fill="#13253d"/><rect x="15" y="16" width="1" height="1" fill="#13253d"/><rect x="20" y="16" width="1" height="1" fill="#13253d"/><rect x="8" y="17" width="1" height="1" fill="#13253d"/><rect x="9" y="17" width="1" height="1" fill="#13253d"/><rect x="10" y="17" width="1" height="1" fill="#13253d"/><rect x="12" y="17" width="1" height="1" fill="#13253d"/><rect x="14" y="17" width="1" height="1" fill="#13253d"/><rect x="8" y="18" width="1" height="1" fill="#13253d"/><rect x="10" y="18" width="1" height="1" fill="#13253d"/><rect x="11" y="18" width="1" height="1" fill="#13253d"/><rect x="14" y="18" width="1" height="1" fill="#13253d"/><rect x="17" y="18" width="1" height="1" fill="#13253d"/><rect x="18" y="18" width="1" height="1" fill="#13253d"/><rect x="9" y="19" width="1" height="1" fill="#13253d"/><rect x="10" y="19" width="1" height="1" fill="#13253d"/><rect x="13" y="19" width="1" height="1" fill="#13253d"/><rect x="18" y="19" width="1" height="1" fill="#13253d"/><rect x="8" y="20" width="1" height="1" fill="#13253d"/><rect x="9" y="20" width="1" height="1" fill="#13253d"/><rect x="10" y="20" width="1" height="1" fill="#13253d"/><rect x="12" y="20" width="1" height="1" fill="#13253d"/><rect x="15" y="20" width="1" height="1" fill="#13253d"/><rect x="16" y="20" width="1" height="1" fill="#13253d"/><rect x="17" y="20" width="1" height="1" fill="#13253d"/><rect x="18" y="20" width="1" height="1" fill="#13253d"/><rect x="19" y="20" width="1" height="1" fill="#13253d"/></svg></span><div class="txt"><div class="n">Zaplatit</div></div><div class="st" id="stPlatby"></div></a>
+      <a class="dl" id="dlZakazky" style="--b:#1f5fae"><span class="ik"><svg viewBox="0 0 30 30" fill="none" stroke="#13253d" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="4" width="14" height="18" rx="2"/><path d="M6.5 4V2.5h6V4"/><path d="m6 10 1.5 1.5 3-3M6 16l1.5 1.5 3-3"/><rect x="13.5" y="12" width="17" height="18" fill="#fff" stroke="none"/><circle cx="19" cy="17" r="2.6"/><circle cx="26" cy="17.8" r="2.1"/><path d="M14.5 28.5c0-3.2 2-5.3 4.5-5.3s4.5 2.1 4.5 5.3"/><path d="M24.5 23.6c.5-.3 1-.4 1.6-.4 1.9 0 3.2 1.9 3.2 4.6"/></svg></span><div class="txt"><div class="n">Zakázky a lidé</div></div><div class="st" id="stZakazky"></div></a>
+    </div>
+    <div id="zprava"></div>
+    <p class="pata">Jedna ikona na ploše telefonu i počítače. Odkaz je jen pro Tebe.</p>
+    <details class="plocha" id="plocha"></details>
+  </div>
+</div>
+<script src="spolecne.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const p = (() => {
+  const q = new URLSearchParams(location.search || location.hash.replace(/^#/, '?'));
+  const x = { s: q.get('s') || '', d: q.get('d') || '', t: q.get('t') || '' };
+  if (x.s && x.t) { try { localStorage.setItem('lux-kolja', JSON.stringify(x)); } catch (e) { /* nevadí */ } return x; }
+  try { return JSON.parse(localStorage.getItem('lux-kolja')) || x; } catch (e) { return x; }
+})();
+const zaklad = '?s=' + p.s + (p.d ? '&d=' + encodeURIComponent(p.d) : '');
+let data = null;
+const sklon = (n, a, b, c) => n + ' ' + (n === 1 ? a : n >= 2 && n <= 4 ? b : c);
+
+if (!p.s || !p.t) $('bezOdkazu').hidden = false;
+else {
+  $('aplikace').hidden = false;
+  const odkaz = location.origin + location.pathname + zaklad + '&t=' + p.t;
+  if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);
+  try { localStorage.setItem('lux-rozcestnik', odkaz); } catch (e) { /* bez tlačítka zpět */ }   // ostatní stránky ukážou „← LUX“
+  pripojManifest('lux.webmanifest', odkaz);
+  navodPlocha($('plocha'), odkaz, 'lux-kolja-plocha-skryt', true, true);
+  $('dlPlatby').href = 'platby.html' + zaklad + '&t=' + p.t + '&z=1';
+  $('dlZakazky').href = 'zakazky.html' + zaklad + '&t=' + p.t + '&z=1';
+  try { data = JSON.parse(localStorage.getItem('lux-kolja-data')); } catch (e) { data = null; }
+  vykresli();
+  api({ s: p.s, d: p.d }, { akce: 'zakazky_rozcestnik', t: p.t }).then(d => {
+    data = d; try { localStorage.setItem('lux-kolja-data', JSON.stringify(d)); } catch (e) { /* nevadí */ }
+    vykresli();
+  }).catch(e => { const z = $('zprava'); z.className = 'zprava chyba'; z.textContent = e.message; });
+  addEventListener('pageshow', () => { vykresli(); });   // návrat zpět: znovu spočítat čekající doklady
+}
+
+/** Doklady, které v tomto zařízení čekají na odeslání (úložiště aplikace Doklady LUX). */
+function cekajiciDoklady(k) {
+  return new Promise(ok => {
+    try {
+      const r = indexedDB.open('lux', 2);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('doklady')) r.result.createObjectStore('doklady', { keyPath: 'uid' }); };
+      r.onsuccess = () => {
+        try {
+          const g = r.result.transaction('doklady', 'readonly').objectStore('doklady').getAll();
+          g.onsuccess = () => ok((g.result || []).filter(x => x.k === k && x.stav !== 'koncept').length);
+          g.onerror = () => ok(0);
+        } catch (e) { ok(0); }
+      };
+      r.onerror = () => ok(0);
+    } catch (e) { ok(0); }
+  });
+}
+
+function stitky(el, l) { $(el).innerHTML = l.map(([t, c]) => '<span class="' + (c || '') + '">' + esc(t) + '</span>').join(''); }
+
+function vykresli() {
+  if (!data) return;
+  $('dlDoklad').href = 'index.html' + zaklad + '&k=' + data.k + (data.j ? '&j=' + encodeURIComponent(data.j) : '');
+  cekajiciDoklady(data.k).then(n => stitky('stDoklad', n ? [[sklon(n, 'doklad čeká', 'doklady čekají', 'dokladů čeká') + ' na odeslání', 'ora']] : [['✓ vše odesláno', 'zel']]));
+  const pl = data.platby || {};
+  const s = [];
+  if (pl.po) s.push([pl.po + ' po splatnosti', 'cer']);
+  if (pl.tyden) s.push([pl.tyden + ' do 7 dní', 'ora']);
+  if (!s.length) s.push(pl.celkem ? [sklon(pl.celkem, 'platba', 'platby', 'plateb') + ' k zaplacení', ''] : ['✓ nic k zaplacení', 'zel']);
+  stitky('stPlatby', s);
+  const z = data.zakazky || {};
+  stitky('stZakazky', [[z.aktivni + ' ' + (z.aktivni === 1 ? 'aktivní' : 'aktivní'), ''], [sklon(z.lide || 0, 'odesílatel', 'odesílatelé', 'odesílatelů'), '']]);
+}
+</script>
+</body>
+</html>

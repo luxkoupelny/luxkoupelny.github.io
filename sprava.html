@@ -129,11 +129,12 @@
       <button class="tlacitko vedlejsi male" id="klientNovy">Nový odkaz (starý přestane fungovat)</button>
       </section>
       <section class="blok osoba">
-      <h2>Zakázky – Kolja</h2>
-      <p class="rada" style="margin-top:0">Stránka <b>Zakázky</b> (pro počítač): Kolja zakládá zakázky a zaškrtává, kdo na které pracuje. Odesílatel pak v aplikaci vidí jen své zakázky a u dokladu vybere, ke které patří. Odkaz přijde na e-mail Kolji výše; „Nový odkaz“ u plateb zneplatní i tento.</p>
-      <button class="tlacitko zlate" id="zakazkyPoslat">📤 Poslat odkaz na Zakázky Koljovi</button>
-      <button class="tlacitko vedlejsi male" id="zakazkyKopirovat">Kopírovat odkaz</button>
-      <a class="tlacitko vedlejsi male" id="zakazkyOtevrit" target="_blank" rel="noopener">Otevřít Zakázky</a>
+      <h2>Aplikace LUX – Kolja</h2>
+      <p class="rada" style="margin-top:0">Jedna aplikace pro Kolju (telefon i počítač) s dlaždicemi <b>Poslat doklad</b>, <b>Zaplatit</b> a <b>Zakázky a lidé</b>. Odkaz přijde na e-mail Kolji výše; „Nový odkaz“ u plateb zneplatní i tento. Staré odkazy na K zaplacení a Zakázky (i týdenní e-mail s platbami) teď otevřou tuto aplikaci.</p>
+      <button class="tlacitko zlate" id="luxPoslat">📤 Poslat Koljovi odkaz na aplikaci LUX</button>
+      <button class="tlacitko vedlejsi male" id="luxKopirovat">Kopírovat odkaz</button>
+      <a class="tlacitko vedlejsi male" id="luxOtevrit" target="_blank" rel="noopener">Otevřít aplikaci LUX</a>
+      <button class="tlacitko vedlejsi male" id="zakazkyPoslat" hidden></button><button id="zakazkyKopirovat" hidden></button><a id="zakazkyOtevrit" hidden></a>
       </section>
       <section class="blok">
       <h2>Max. velikost jednoho souboru (MB)</h2>
@@ -172,7 +173,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tato Správa počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, Správa nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-21 11:30', prijem: '2026-12-21 11:30', zpracovani: '2026-12-21 16:05', platby: '2026-12-20 15:30', zakazky: '2026-12-21 18:30' };
+const SERVER_VERZE = { sprava: '2026-12-21 11:30', prijem: '2026-12-21 11:30', zpracovani: '2026-12-21 16:05', platby: '2026-12-20 15:30', zakazky: '2026-12-21 22:15' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -288,6 +289,8 @@ if (!p.s || !p.a) {
   $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaskaKlient);
   $('klientKopirovat').onclick = ev => data && data.klient && kopiruj(data.klient.odkaz, ev.target);
   $('zakazkyPoslat').onclick = ev => volej('sprava_zakazky_odkaz', {}, ev.target).then(hlaskaKlient);
+  $('luxPoslat').onclick = ev => volej('sprava_zakazky_rozcestnik', {}, ev.target).then(hlaskaKlient);
+  $('luxKopirovat').onclick = ev => data && data.zakazky && kopiruj(data.zakazky.replace('zakazky.html?', 'lux.html?'), ev.target);
   $('zakazkyKopirovat').onclick = ev => data && data.zakazky && kopiruj(data.zakazky, ev.target);
   const kn = $('klientNovy');
   kn.onclick = () => {
@@ -361,7 +364,10 @@ function vykresli() {
   $('klientKopirovat').disabled = !(kl && kl.odkaz);
   $('zakazkyPoslat').disabled = !(kl && kl.email && data.zakazky);
   $('zakazkyKopirovat').disabled = !data.zakazky;
-  $('zakazkyOtevrit').hidden = !data.zakazky; if (data.zakazky) $('zakazkyOtevrit').href = data.zakazky;
+  $('zakazkyOtevrit').hidden = true;
+  $('luxPoslat').disabled = !(kl && kl.email && data.zakazky);
+  $('luxKopirovat').disabled = !data.zakazky;
+  $('luxOtevrit').hidden = !data.zakazky; if (data.zakazky) $('luxOtevrit').href = data.zakazky.replace('zakazky.html?', 'lux.html?');
   const s = $('seznam');
   s.innerHTML = data.odesilatele.length ? '' : '<p class="rada">Zatím žádná škola ani firma. Přidejte první nahoře.</p>';
   data.odesilatele.forEach(o => {
