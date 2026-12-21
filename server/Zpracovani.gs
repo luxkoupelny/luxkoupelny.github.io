@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 15:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-20 15:30';
+// VERZE 2026-12-21 16:05 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-21 16:05';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -217,6 +217,11 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   // Druh a způsob úhrady musí souhlasit (paragon placený kartou = Platba kartou)
   if (v.druh === 'hotovost' && v.uhrada === 'kartou') v.druh = 'karta';
   if (v.druh === 'karta' && (!v.uhrada || v.uhrada === 'neuvedeno' || v.uhrada === 'hotove')) v.uhrada = 'kartou';
+  // Výběr z bankomatu = příjem do hotovosti (pokladny), i když se vybíralo kartou
+  if (v.vyber_hotovosti === true) {
+    v.druh = 'hotovost'; v.uhrada = 'hotove';
+    if (!/bankomat|výběr/i.test(v.popis || '')) v.popis = ('Výběr z bankomatu ' + (v.popis || '')).trim();
+  }
   v.otisk = otiskSouboru_(id);
   r[DK.OTISK - 1] = v.otisk;
   const kontroly = kontrolaDokladu_(v, data, radek - 2, organizaceOdesilatele_(ss, r[DK.KDO - 1]));
@@ -370,6 +375,7 @@ const AI_POKYN = [
   'druh: "hotovost" = paragon, účtenka nebo pokladní doklad zaplacený na místě HOTOVĚ;',
   '"karta" = paragon, účtenka nebo doklad zaplacený PLATEBNÍ KARTOU (na dokladu je např. „platba kartou“, „karta“, VISA, Mastercard, Maestro, maskované číslo karty ****1234, výpis z terminálu, Apple/Google Pay, online platba kartou);',
   'když z paragonu nejde poznat, jak se platilo, zvol "hotovost";',
+  'Výběr hotovosti z bankomatu (ATM, „výběr hotovosti“, „cash withdrawal“, potvrzení z bankomatu) je VŽDY "hotovost" s uhrada hotove a vyber_hotovosti = true, i když se vybíralo kartou; jinak vyber_hotovosti = false.',
   '"faktura" = faktura nebo zálohová faktura k úhradě převodem; "predpis" = platební předpis, výzva k platbě, rozpis záloh, platební kalendář;',
   '"jine" = cokoli jiného (dobropis, výpis, potvrzení, smlouva bez platby).',
   'datum = datum vystavení / uskutečnění plnění, splatnost = datum splatnosti, obojí ve formátu RRRR-MM-DD.',
@@ -403,7 +409,7 @@ const AI_SCHEMA = {
     datum: { type: 'STRING' }, splatnost: { type: 'STRING' }, dodavatel: { type: 'STRING' }, ico: { type: 'STRING' },
     dodavatel_adresa: { type: 'STRING' }, dodavatel_dic: { type: 'STRING' },
     odberatel: { type: 'STRING' }, odberatel_ico: { type: 'STRING' }, odberatel_adresa: { type: 'STRING' },
-    duzp: { type: 'STRING' }, dph_uvedeno: { type: 'BOOLEAN' }, smlouva: { type: 'BOOLEAN' },
+    duzp: { type: 'STRING' }, dph_uvedeno: { type: 'BOOLEAN' }, smlouva: { type: 'BOOLEAN' }, vyber_hotovosti: { type: 'BOOLEAN' },
     podpis: { type: 'STRING', enum: ['ano', 'ne', 'neuvedeno'] },
     cislo: { type: 'STRING' }, vs: { type: 'STRING' }, popis: { type: 'STRING' },
     dph: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
@@ -423,7 +429,7 @@ const AI_SCHEMA = {
       ramecek: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['horni_okraj', 'ramecek'] } },
   },
   required: ['druh', 'datum', 'dodavatel', 'castka', 'citelnost', 'jistota', 'stranky'],
-  propertyOrdering: ['druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
+  propertyOrdering: ['vyber_hotovosti', 'druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
     'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'dph', 'pdp', 'pdp_sazba', 'ucet', 'iban', 'podpis',
     'polozky', 'citelnost', 'jistota', 'problem', 'pocet_dokladu', 'stranky'],
 };
