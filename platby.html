@@ -8,15 +8,15 @@
   <meta name="theme-color" content="#13253d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="K zaplacení">
+  <meta name="apple-mobile-web-app-title" content="Zaplatit">
   <link rel="apple-touch-icon" href="ikona-platby-180.png">
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="styl.css">
-  <title>K zaplacení – LUX Koupelny</title>
+  <title>Zaplatit – LUX Koupelny</title>
   <style>
     .karta { max-width: 640px; padding-left: 12px; padding-right: 12px; }
     h1 { margin: 6px 4px 2px; font-size: 1.25rem; }
-    #nadpis { font-size: 1.1rem; line-height: 1.35; } #nadpis .po { color: #b3261e; }
+    #nadpis { margin: 0; font-weight: 600; font-size: 1.1rem; line-height: 1.35; } #nadpis .po { color: #b3261e; }
     .souhrn { margin: 0 4px 6px; color: var(--seda); font-size: .8rem; }
     .sk { margin: 16px 4px 6px; font-weight: 700; color: var(--seda); font-size: .85rem; border-bottom: 2px solid #e3d3ad; padding-bottom: 3px; }
     .pl { background: #fff; border: 1px solid #d5dbe2; border-left: 5px solid #ba9344; border-radius: 14px; padding: 12px 14px; margin: 14px 0; box-shadow: 0 2px 6px rgba(19,37,61,.08); }
@@ -53,13 +53,16 @@
     .obr button { margin-top: 16px; font: inherit; padding: 10px 18px; border-radius: 10px; border: 0; background: #fff; color: #13253d; }
   </style>
 </head>
-<body>
+<body class="f-platby">
 <div class="karta">
-  <header class="hlavicka"><img class="logo" src="logo.png" alt="LUX Koupelny"></header>
+  <header class="zahlavi">
+    <img class="logo" src="logo.png" alt="LUX Koupelny">
+    <h1 class="funkce"><span class="fi"><svg viewBox="0 0 24 24" shape-rendering="crispEdges"><g fill="currentColor"><path d="M2 2h8v8H2zM14 2h8v8h-8zM2 14h8v8H2z"/></g><g fill="#fff"><path d="M3.5 3.5h5v5h-5zM15.5 3.5h5v5h-5zM3.5 15.5h5v5h-5z"/></g><g fill="currentColor"><path d="M5 5h2v2H5zM17 5h2v2h-2zM5 17h2v2H5zM12 2h1.5v3H12zM12 7h1.5v4H12zM2 12h4v1.5H2zM8 12h6v1.5H8zM14 14h3v3h-3zM19 14h3v1.5h-3zM18 18h4v4h-4zM14 19h2.5v3H14z"/></g></svg></span>Zaplatit</h1>
+  </header>
   <div id="bezOdkazu" hidden><h1>Chybí odkaz</h1><p>Otevři odkaz z e-mailu „Přehled plateb k úhradě“.</p></div>
   <div id="aplikace" hidden>
     <div class="horni" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <h1 id="nadpis">K zaplacení</h1>
+      <p id="nadpis">K zaplacení</p>
       <button class="tlacitko vedlejsi male" id="obnovit">↻ Obnovit</button>
     </div>
     <p class="souhrn" id="souhrn"></p>

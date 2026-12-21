@@ -45,7 +45,7 @@
 <body>
 <!-- Aplikace LUX pro Kolju: rozcestník Poslat doklad / Zaplatit / Zakázky a lidé. Odkaz ?s=…&d=…&t=<KLIENT_TOKEN> -->
 <div class="karta">
-  <div class="horni"><img class="logo" src="logo.png" alt="LUX Koupelny"></div>
+  <header class="zahlavi"><img class="logo" src="logo.png" alt="LUX Koupelny"></header>
   <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Aplikace LUX – vše na jednom místě“.</p></div>
   <div id="aplikace" hidden>
     <div class="dlazdice">
@@ -91,7 +91,7 @@ else {
   addEventListener('pageshow', () => { vykresli(); });   // návrat zpět: znovu spočítat čekající doklady
 }
 
-/** Doklady, které v tomto zařízení čekají na odeslání (úložiště aplikace Doklady LUX). */
+/** Doklady, které v tomto zařízení čekají na odeslání (úložiště aplikace Poslat doklad). */
 function cekajiciDoklady(k) {
   return new Promise(ok => {
     try {

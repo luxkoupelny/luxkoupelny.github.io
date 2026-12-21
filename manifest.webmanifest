@@ -1,6 +1,6 @@
 {
-  "name": "LUX Doklady – odesílání",
-  "short_name": "Doklady LUX",
+  "name": "Poslat doklad – LUX Koupelny",
+  "short_name": "Poslat doklad",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./index.html",

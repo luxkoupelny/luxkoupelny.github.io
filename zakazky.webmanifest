@@ -1,6 +1,6 @@
 {
-  "name": "LUX – Zakázky",
-  "short_name": "Zakázky",
+  "name": "Zakázky a lidé – LUX Koupelny",
+  "short_name": "Zakázky a lidé",
   "id": "./zakazky.html",
   "start_url": "./zakazky.html",
   "scope": "./zakazky.html",

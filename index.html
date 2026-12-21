@@ -8,15 +8,19 @@
   <meta name="theme-color" content="#13253d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Doklady LUX">
+  <meta name="apple-mobile-web-app-title" content="Poslat doklad">
   <link rel="apple-touch-icon" href="ikona-180.png">
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="styl.css">
-  <title>Doklady LUX</title>
+  <title>Poslat doklad – LUX Koupelny</title>
 </head>
-<body>
+<body class="f-doklad">
 <div class="karta">
-  <img class="logo" src="logo.png" alt="LUX Koupelny">
+  <header class="zahlavi">
+    <img class="logo" src="logo.png" alt="LUX Koupelny">
+    <h1 class="funkce"><span class="fi">📷</span>Poslat doklad</h1>
+    <p class="funkce-pod" id="jmenoRadek" hidden><span id="jmeno">…</span></p>
+  </header>
 
   <div id="bezOdkazu" hidden>
     <h1>Chybí osobní odkaz</h1>
@@ -24,7 +28,6 @@
   </div>
 
   <div id="aplikace" hidden>
-    <h1 class="hlavicka">Odeslání dokladu · <span id="jmeno">…</span></h1>
 
     <!-- Kdo posílá: povinné jméno a příjmení, telefon si ho pamatuje (odkaz může použít i zástup) -->
     <div id="kdoZadat" hidden style="margin-bottom:14px">
@@ -147,9 +150,9 @@ if (!p.s || !p.k) {
 } else {
   document.getElementById('aplikace').hidden = false;
   const info = JSON.parse(localStorage.getItem('lux-info') || '{}');
-  if (info.k === p.k) { document.getElementById('jmeno').textContent = info.jmeno; maxMb = info.maxMb || maxMb; osoby = info.osoby || []; zakazky = info.zakazky || null; }
+  if (info.k === p.k) { document.getElementById('jmeno').textContent = info.jmeno; document.getElementById('jmenoRadek').hidden = false; maxMb = info.maxMb || maxMb; osoby = info.osoby || []; zakazky = info.zakazky || null; }
   api(p, { akce: 'odesilatel', k: p.k }).then(d => {
-    document.getElementById('jmeno').textContent = d.jmeno; maxMb = d.maxMb; osoby = d.osoby || []; zakazky = d.zakazky || null; vykresli();
+    document.getElementById('jmeno').textContent = d.jmeno; document.getElementById('jmenoRadek').hidden = false; maxMb = d.maxMb; osoby = d.osoby || []; zakazky = d.zakazky || null; vykresli();
     localStorage.setItem('lux-info', JSON.stringify({ k: p.k, jmeno: d.jmeno, maxMb: d.maxMb, osoby, zakazky }));
   }).catch(e => { if (e.trvala) zprava('chyba', e.message); });
 
@@ -311,7 +314,7 @@ function upozorneniWifi() {
   const n = cekaNaWifi() ? doklady.filter(d => d.stav !== 'ok' && d.stranky.some(s => s.stav === 'ceka')).length : 0;
   navigator.serviceWorker.ready.then(reg => {
     if (n && document.hidden) {
-      reg.showNotification('Doklady LUX: ' + n + ' ' + (n === 1 ? 'doklad čeká' : n < 5 ? 'doklady čekají' : 'dokladů čeká') + ' na Wi-Fi', {
+      reg.showNotification('Poslat doklad: ' + n + ' ' + (n === 1 ? 'doklad čeká' : n < 5 ? 'doklady čekají' : 'dokladů čeká') + ' na Wi-Fi', {
         body: 'Až budete na Wi-Fi, klepněte sem a doklady se odešlou.', tag: 'lux-wifi', icon: 'ikona-192.png',
         requireInteraction: true, silent: true, data: { url: location.href } });
     } else reg.getNotifications({ tag: 'lux-wifi' }).then(l => l.forEach(x => x.close()));
