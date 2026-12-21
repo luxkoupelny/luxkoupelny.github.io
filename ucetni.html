@@ -117,7 +117,11 @@
     .uprava { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; background: #f6f8fa; padding: 8px; border-radius: 8px; }
     .uprava label { font-size: .75rem; color: var(--seda); }
     .uprava .cela { grid-column: 1 / -1; }
-    @media (max-width: 700px) { .uprava { grid-template-columns: 1fr 1fr; } }
+    .uprava .dphRadek { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .uprava .dphSoucet { grid-column: 1 / -1; font-size: .8rem; color: var(--seda); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .uprava .dphSoucet button, .uprava .odebrat { font: inherit; font-size: .8rem; background: none; border: 0; color: var(--modra); text-decoration: underline; cursor: pointer; padding: 4px 0; }
+    .uprava .odebrat { align-self: center; justify-self: start; }
+    @media (max-width: 700px) { .uprava, .uprava .dphRadek { grid-template-columns: 1fr 1fr; } }
     .horni { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     table.t { border-collapse: collapse; width: 100%; font-size: .88rem; margin: 6px 0 16px; }
     table.t th { background: var(--modra); color: #fff; text-align: left; padding: 6px; font-weight: 600; }
@@ -646,8 +650,9 @@ function formularUpravy(d) {
   const f = document.createElement('div'); f.className = 'uprava';
   f.innerHTML = '<div><label>Druh</label><select name="druh">' + Object.keys(DRUH).map(k => '<option value="' + k + '"' + (k === z.druh ? ' selected' : '') + '>' + DRUH[k] + '</option>').join('') + '</select></div>' +
     '<div><label>Datum dokladu</label><input type="date" name="datum" value="' + esc(z.datum) + '"></div>' +
-    '<div><label>Částka vč. DPH</label><input type="text" inputmode="decimal" name="castka" value="' + (typeof z.castka === 'number' ? String(z.castka).replace('.', ',') : '') + '"></div>' +
-    '<div><label>Dodavatel</label><input type="text" name="dodavatel" value="' + esc(z.dodavatel) + '"></div>' +
+    '<div style="grid-column:span 2"><label>Dodavatel</label><input type="text" name="dodavatel" value="' + esc(z.dodavatel) + '"></div>' +
+    '<div class="dphRadek" data-prvni><div data-castka><label>Celková částka</label><input type="text" inputmode="decimal" name="castka" value="' + cisloDoPole(z.castka) + '"></div></div>' +
+    '<div class="dphSoucet"><span data-soucet></span><button type="button" data-dalsi>+ další sazba DPH</button></div>' +
     (naMiste(z.druh) ? '' : '<div><label>Splatnost</label><input type="date" name="splatnost" value="' + esc(z.splatnost) + '"></div>' +
       '<div><label>Var. symbol</label><input type="text" inputmode="numeric" name="vs" value="' + esc(z.vs) + '"></div>' +
       '<div class="cela" style="grid-column:span 2"><label>Účet dodavatele (123456789/0800 nebo IBAN)</label><input type="text" name="ucet" value="' + esc(z.ucet || '') + '"></div>' +
@@ -658,16 +663,100 @@ function formularUpravy(d) {
     (z.zavaznost ? '<label class="prepinac cela"><input type="checkbox" name="vyreseno"> Problém je vyřešený (zrušit barevné upozornění)</label>' : '') +
     '<div class="cela"><button class="tlacitko hlavni male">Uložit</button><button class="tlacitko vedlejsi male" type="button" data-zavrit>Zavřít</button></div>';
   f.querySelector('[data-zavrit]').onclick = () => { otevrene.delete(d.doklad); vykresli(); };
+  const dph = rozpisDoFormulare(f, z);
   f.querySelector('.hlavni').onclick = async ev => {
     const h = n => f.querySelector('[name=' + n + ']');
+    const rozpis = dph.hodnoty();
+    if (rozpis.chyba) { toast('⚠️ ' + rozpis.chyba); return; }
     const ku = h('ucet') ? kontrolaUctu(h('ucet').value) : {};
     if (ku.chyba) { toast('⚠️ ' + ku.chyba); h('ucet').focus(); h('ucet').style.borderColor = '#b3261e'; return; }
     const ok = await volej('ucetni_oprava', { doklad: d.doklad, druh: h('druh').value, datum: h('datum').value, castka: h('castka').value,
       dodavatel: h('dodavatel').value, poznamka: h('poznamka').value,
-      ...(h('ucet') ? { splatnost: h('splatnost').value, vs: h('vs').value, ucet: h('ucet').value, pdp: h('pdp').value } : {}), vyreseno: !!(h('vyreseno') && h('vyreseno').checked) }, ev.target);
-    if (ok) { otevrene.delete(d.doklad); vykresli(); toast('Uloženo'); }
+      ...(h('ucet') ? { splatnost: h('splatnost').value, vs: h('vs').value, ucet: h('ucet').value, pdp: h('pdp').value } : {}), ...(rozpis.zmena ? { dph: rozpis.radky } : {}), vyreseno: !!(h('vyreseno') && h('vyreseno').checked) }, ev.target);
+    if (ok) {
+      otevrene.delete(d.doklad); vykresli();
+      // Starší server rozpis DPH neumí uložit – neříkat „Uloženo“, když se neuložil
+      const po = data.doklady.find(x => x.doklad === d.doklad);
+      const ulozeno = !rozpis.zmena || (po && po.z && JSON.stringify((po.z.dph || []).map(x => x || 0)) === JSON.stringify(rozpis.sloupce));
+      toast(ulozeno ? 'Uloženo' : '⚠️ Rozpis DPH se neuložil: na serveru je starší Zpracovani.gs');
+    }
   };
   return f;
+}
+
+const cisloDoPole = n => typeof n === 'number' ? n.toFixed(2).replace('.', ',') : '';
+/** Text z políčka → číslo, null (prázdné), nebo NaN (nesmysl). */
+const cisloZPole = t => { const s = String(t).replace(/\s|Kč/g, '').replace('−', '-').replace(',', '.'); return s === '' ? null : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
+
+/** Řádky „cena bez DPH – sazba – DPH“ ve formuláři úpravy. DPH se dopočítá ze základu a sazby, jde ale přepsat podle dokladu. */
+function rozpisDoFormulare(f, z) {
+  const r2 = n => Math.round(n * 100) / 100;
+  const prvni = f.querySelector('[data-prvni]'), castka = f.querySelector('[name=castka]'), souhrn = f.querySelector('.dphSoucet');
+  const rezim = f.querySelector('[name=pdp]');
+  const [z21, d21, z12, d12, z0] = z.pdp ? [] : z.dph || [];
+  const je = v => typeof v === 'number';
+  const puvodni = [[21, z21, d21], [12, z12, d12], [0, z0, 0]].filter(([, a, b]) => je(a) || (je(b) && b));
+  let radky = [];
+  const jePdp = () => rezim ? !!rezim.value : !!z.pdp;
+  const cti = () => radky.map(r => ({ sazba: Number(r.sazba.value), zaklad: cisloZPole(r.zaklad.value), dan: Number(r.sazba.value) ? cisloZPole(r.dan.value) : 0 }))
+    .filter(r => r.zaklad !== null || (r.dan !== null && r.dan !== 0));
+  const sloupce = hodnoty => {
+    const o = [0, 0, 0, 0, 0];
+    hodnoty.forEach(r => { const i = { 21: 0, 12: 2, 0: 4 }[r.sazba]; o[i] = r2(o[i] + (r.zaklad || 0)); if (r.sazba) o[i + 1] = r2(o[i + 1] + (r.dan || 0)); });
+    return o;
+  };
+  const prepocitej = () => {
+    const pdp = jePdp(), h = cti(), c = cisloZPole(castka.value);
+    radky.forEach(r => { r.pole.forEach(p => { p.style.display = pdp ? 'none' : ''; }); r.dan.disabled = r.sazba.value === '0'; });
+    souhrn.style.display = pdp ? 'none' : '';
+    const text = souhrn.querySelector('[data-soucet]');
+    text.style.color = '';
+    if (!h.length || h.some(r => Number.isNaN(r.zaklad) || Number.isNaN(r.dan))) { text.textContent = h.length ? 'Zadejte čísla.' : 'Bez rozpisu DPH'; return; }
+    const soucet = r2(h.reduce((a, r) => a + (r.zaklad || 0) + (r.dan || 0), 0));
+    const rozdil = c === null || Number.isNaN(c) ? null : r2(Math.abs(c - soucet));
+    text.textContent = 'Základ + DPH = ' + kc(soucet) + (rozdil === null ? '' : ' · rozdíl ' + kc(rozdil) + (rozdil > 0 && rozdil <= 0.5 ? ' (zaokrouhlení)' : ''));
+    if (rozdil > 0.5) text.style.color = '#b3261e';
+  };
+  const pridej = (sazba, zaklad, dan) => {
+    const prvniRadek = !radky.length;
+    const pole = document.createElement('template');
+    const popisek = t => prvniRadek ? '<label>' + t + '</label>' : '';
+    pole.innerHTML = '<div>' + popisek('Cena bez DPH') + '<input type="text" inputmode="decimal" data-zaklad aria-label="Cena bez DPH" value="' + cisloDoPole(zaklad) + '"></div>' +
+      '<div>' + popisek('Sazba DPH') + '<select data-sazba aria-label="Sazba DPH">' + [21, 12, 0].map(s => '<option value="' + s + '"' + (s === sazba ? ' selected' : '') + '>' + s + ' %</option>').join('') + '</select></div>' +
+      '<div>' + popisek('DPH') + '<input type="text" inputmode="decimal" data-dan aria-label="DPH" value="' + cisloDoPole(dan) + '"></div>';
+    const uzly = [...pole.content.children];
+    const r = { pole: uzly, zaklad: uzly[0].querySelector('input'), sazba: uzly[1].querySelector('select'), dan: uzly[2].querySelector('input') };
+    if (prvniRadek) prvni.prepend(...uzly);
+    else {
+      const radek = document.createElement('div'); radek.className = 'dphRadek';
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'odebrat'; x.textContent = 'odebrat';
+      x.onclick = () => { radky = radky.filter(y => y !== r); radek.remove(); prepocitej(); };
+      radek.append(...uzly, x); r.pole = [radek];
+      souhrn.before(radek);
+    }
+    const dopocitej = () => {
+      const zak = cisloZPole(r.zaklad.value);
+      r.dan.value = zak === null || Number.isNaN(zak) ? '' : cisloDoPole(r2(zak * Number(r.sazba.value) / 100));
+      prepocitej();
+    };
+    r.zaklad.oninput = dopocitej; r.sazba.onchange = dopocitej; r.dan.oninput = prepocitej;
+    radky.push(r);
+  };
+  (puvodni.length ? puvodni : [[21, null, null]]).forEach(x => pridej(...x));
+  souhrn.querySelector('[data-dalsi]').onclick = () => { const jine = [21, 12, 0].find(s => !radky.some(r => Number(r.sazba.value) === s)); pridej(jine === undefined ? 21 : jine, null, null); prepocitej(); };
+  castka.oninput = prepocitej;
+  if (rezim) rezim.addEventListener('change', prepocitej);
+  prepocitej();
+  const vychozi = JSON.stringify(sloupce(cti()));
+  return { hodnoty: () => {
+    if (jePdp()) return { zmena: false };
+    const h = cti();
+    if (h.some(r => Number.isNaN(r.zaklad) || Number.isNaN(r.dan))) return { chyba: 'Cenu bez DPH a DPH zadejte jako číslo.' };
+    if (h.some(r => r.zaklad === null)) return { chyba: 'Doplňte cenu bez DPH.' };
+    if (h.some(r => r.dan === null)) return { chyba: 'Doplňte DPH.' };
+    const s = sloupce(h);
+    return { zmena: JSON.stringify(s) !== vychozi || (!!z.pdp && h.length > 0), radky: h, sloupce: s };
+  } };
 }
 
 function vykresliKontrolu() {
