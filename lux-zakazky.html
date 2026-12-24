@@ -133,6 +133,12 @@
     .mb .minfo { color: var(--seda); font-size: .88rem; padding-top: 8px; }
     .mstitek { display: inline-block; font-size: .8rem; padding: 2px 8px; border-radius: 10px; background: #f7f1e3; color: #7a5d1f; font-weight: 600; margin-left: 6px; vertical-align: middle; }
     .mk .mb input[type=email], .mk .mb input:not([type]) { display: block; width: 100%; margin-top: 8px; padding: 9px; font: inherit; border: 1px solid #c9d1da; border-radius: 8px; }
+    /* Tabulka: e-mail, datum odkazu a akce jen po klepnutí na ⓘ */
+    .clovek .info { font: inherit; font-size: .8rem; font-weight: 700; width: 1.35em; height: 1.35em; line-height: 1.2em; border-radius: 50%; border: 1px solid #b9c4d2; background: #fff; color: var(--seda); cursor: pointer; padding: 0; margin-left: 6px; vertical-align: 1px; }
+    .clovek .info:hover, .clovek.otev .info { background: var(--modra); border-color: var(--modra); color: #fff; }
+    .clovek:not(.otev) small, .clovek:not(.otev) .akce { display: none !important; }
+    .clovek.otev small, .clovek.otev .akce { display: block !important; margin-left: 0 !important; }
+    .clovek.otev .akce button { opacity: 1 !important; }
   </style>
 </head>
 <body class="f-zakazky">
@@ -185,6 +191,7 @@ const p = (() => {
   try { return JSON.parse(localStorage.getItem('lux-zakazky')) || x; } catch (e) { return x; }
 })();
 let data = null, ulozeno = '';
+const otevreneInfo = new Set();   // tabulka: u koho je rozbalené ⓘ
 let tab = (() => { try { return localStorage.getItem('lux-zakazky-tab') === 'l' ? 'l' : 'z'; } catch (e) { return 'z'; } })();
 let otevrena = '', formular = false;   // telefon: rozbalená karta (z:<id> / o:<klíč>) a otevřený formulář
 
@@ -278,7 +285,7 @@ function vykresli() {
     lide.forEach(c => {
       if (viceOrg && c.org.k !== org) { org = c.org.k; h += '<tr class="org"><td colspan="' + (aktivni.length + 2) + '">' + esc(c.org.jmeno) + '</td></tr>'; }
       const vse = data.vse.includes(c.klic);
-      h += '<tr><td class="clovek">' + esc(c.jmeno) + '<small>' + (c.email ? esc(c.email) + (c.odeslano ? ' · odkaz poslán ' + esc(c.odeslano) : '') : 'bez e-mailu') + '</small>' +
+      h += '<tr><td class="clovek' + (otevreneInfo.has(c.klic) ? ' otev' : '') + '">' + esc(c.jmeno) + '<button class="info" data-info="' + esc(c.klic) + '" title="E-mail, odkaz, odebrat">i</button><small>' + (c.email ? esc(c.email) + (c.odeslano ? ' · odkaz poslán ' + esc(c.odeslano) : '') : 'bez e-mailu') + '</small>' +
         '<span class="akce"><button data-odkaz="' + esc(c.klic) + '">' + (c.odeslano ? 'poslat odkaz znovu' : 'poslat odkaz') + '</button>' +
         '<button class="odebrat" data-odebrat="' + esc(c.klic) + '">odebrat</button></span></td>' +
         '<td class="vse"><input type="checkbox" class="ch" data-vse="' + esc(c.klic) + '"' + (vse ? ' checked' : '') + ' title="Vidí všechny zakázky"></td>';
@@ -367,6 +374,13 @@ document.addEventListener('change', async e => {
     ? await volej('zakazky_vse', { osoba: ch.dataset.vse, ano: ch.checked }, ch)
     : await volej('zakazky_prirazeni', { id: ch.dataset.z, osoba: ch.dataset.o, ano: ch.checked }, ch);
   if (ok) toast('✓ Uloženo');
+});
+document.addEventListener('click', e => {
+  const i = e.target.closest('[data-info]');
+  if (!i) return;
+  const k = i.dataset.info;
+  if (otevreneInfo.has(k)) otevreneInfo.delete(k); else otevreneInfo.add(k);
+  i.closest('td').classList.toggle('otev', otevreneInfo.has(k));
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-ukoncit],[data-obnovit],[data-smazat],[data-prejmenovat],[data-odkaz],[data-odebrat]');
