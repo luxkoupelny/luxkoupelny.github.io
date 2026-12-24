@@ -102,6 +102,39 @@
       .plocha .tlacitko { font-size: .85rem; padding: 8px; margin: 6px 0; }
       .zprava { padding: 8px 10px; font-size: .85rem; margin: 8px 0; }
     }
+    /* Telefon: místo široké tabulky přepínač Zakázky | Lidé a rozbalovací karty */
+    #mobil { display: none; }
+    @media (max-width: 700px) {
+      #aplikace:not([hidden]) { display: flex; flex-direction: column; }
+      #mobil { display: contents; }
+      .uvod, #aplikace > h2, .obal { display: none; }
+      .prep { order: 1; } .plus { order: 2; } .pridavani { order: 3; } #zprava { order: 4; } #karty { order: 5; }
+      #ukoncene { order: 6; } .pata { order: 7; } #plocha { order: 8; }
+      .pridavani { margin-bottom: 12px; }
+      .pridavani .nova { display: none; }
+      body.form-z .pridavani .nova.n-z, body.form-l .pridavani .nova.n-l { display: flex; }
+      .pridavani .nova label { display: none; }
+    }
+    .prep { display: flex; background: var(--svetla); border-radius: 12px; padding: 4px; margin: 0 0 14px; }
+    .prep button { flex: 1; border: 0; background: none; font: inherit; font-weight: 700; font-size: 1.05rem; padding: 11px; border-radius: 9px; color: var(--seda); cursor: pointer; }
+    .prep button.a { background: #fff; color: var(--f); box-shadow: 0 1px 3px rgba(19,37,61,.18); }
+    .plus { display: block; width: 100%; border: 2px dashed #b9c4d2; background: #fff; color: var(--f); font: inherit; font-weight: 700; font-size: 1.05rem; padding: 13px; border-radius: 12px; margin: 0 0 12px; cursor: pointer; }
+    .mk { border: 1px solid #d6dde6; border-radius: 12px; margin: 0 0 10px; background: #fff; overflow: hidden; }
+    .mk .mh { display: flex; align-items: center; gap: 10px; padding: 13px 14px; cursor: pointer; }
+    .mk .mt { flex: 1; min-width: 0; } .mk .mn { font-weight: 700; font-size: 1.1rem; } .mk .mp { color: var(--seda); font-size: .9rem; margin-top: 2px; }
+    .mk .ms { color: var(--seda); font-size: 1.3rem; }
+    .mk.o { border-color: var(--f); box-shadow: 0 0 0 1px var(--f); }
+    .mk .mb { border-top: 1px solid #e6e9ee; padding: 4px 14px 12px; background: #fafbfc; }
+    .mr { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid #eef1f4; font-size: 1.05rem; }
+    .mr input { width: 26px; height: 26px; accent-color: #1f7a3a; flex: none; }
+    .mr .mx { color: var(--seda); font-size: .85rem; margin-left: auto; }
+    .mr.mvse { background: #f7f1e3; border-radius: 10px; padding: 11px 10px; margin: 6px 0; border: 0; }
+    .makce { display: flex; gap: 6px 16px; flex-wrap: wrap; padding-top: 10px; font-size: .92rem; }
+    .makce button, .makce span[data-prejmenovat] { font: inherit; background: none; border: 0; padding: 0; color: var(--seda); text-decoration: underline; cursor: pointer; }
+    .makce .odebrat { color: #b3261e; }
+    .mb .minfo { color: var(--seda); font-size: .88rem; padding-top: 8px; }
+    .mstitek { display: inline-block; font-size: .8rem; padding: 2px 8px; border-radius: 10px; background: #f7f1e3; color: #7a5d1f; font-weight: 600; margin-left: 6px; vertical-align: middle; }
+    .mk .mb input[type=email], .mk .mb input:not([type]) { display: block; width: 100%; margin-top: 8px; padding: 9px; font: inherit; border: 1px solid #c9d1da; border-radius: 8px; }
   </style>
 </head>
 <body class="f-zakazky">
@@ -113,14 +146,19 @@
   </header>
   <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Zakázky – kdo na čem pracuje“.</p></div>
   <div id="aplikace" hidden>
-    <p class="uvod">Vlevo <b>založ zakázku</b> (pojmenuj ji podle lokality), vpravo <b>přidej odesílatele</b>. V tabulce pod tím <b>zaškrtni, kdo na čem pracuje</b>. Každý odesílatel pak v aplikaci Poslat doklad uvidí jen svoje zakázky a u dokladu vybere, ke které patří. Kdo má zaškrtnuto ⭐ <b>Všechny</b>, vidí všechny zakázky (náčelník). Vše se ukládá samo hned po kliknutí.</p>
+    <p class="uvod">Vlevo <b>založ zakázku</b> (pojmenuj ji podle lokality), vpravo <b>přidej odesílatele</b>. V tabulce pod tím <b>zaškrtni, kdo na čem pracuje</b>. Každý odesílatel pak v aplikaci Poslat doklad uvidí jen svoje zakázky a u dokladu vybere, ke které patří. Kdo má zaškrtnuto ⭐ <b>Všechny</b>, vidí všechny zakázky (BIG BOSS). Vše se ukládá samo hned po kliknutí.</p>
+    <div id="mobil">
+      <div class="prep"><button id="tabZ">🏗 Zakázky</button><button id="tabL">👤 Lidé</button></div>
+      <button class="plus" id="plus"></button>
+      <div id="karty"></div>
+    </div>
     <div class="pridavani">
-    <div class="nova">
+    <div class="nova n-z">
       <label for="novyNazev">➕ Nová zakázka</label>
       <input type="text" id="novyNazev" placeholder="Název podle lokality, např. Brno – Lesná" maxlength="60" autocomplete="off">
       <button class="tlacitko hlavni" id="pridat">Založit zakázku</button>
     </div>
-    <div class="nova">
+    <div class="nova n-l">
       <label for="novyJmeno">👤 Nový odesílatel</label>
       <input type="text" id="novyJmeno" placeholder="Jméno Příjmení" maxlength="80" autocomplete="off" autocapitalize="words">
       <input type="email" id="novyEmail" placeholder="E-mail" autocomplete="off">
@@ -133,7 +171,7 @@
     <div class="obal"><table id="tabulka"></table></div>
     <details class="ukoncene" id="ukoncene" hidden><summary></summary><div id="ukonceneSeznam"></div></details>
     <p class="pata">Ukončená zakázka se odesílatelům přestane nabízet, doklady u ní zůstanou. Smazat jde jen zakázka, ke které zatím nikdo neposlal doklad.
-      Nový odesílatel dostane e-mailem odkaz na aplikaci Poslat doklad s návodem; v tabulce mu pak zaškrtni zakázky. Odebraný odesílatel zmizí z tabulky i ze zakázek.</p>
+      Nový odesílatel dostane e-mailem odkaz na aplikaci Poslat doklad s návodem; pak mu zaškrtni zakázky. Odebraný odesílatel zmizí ze všech zakázek.</p>
     <details class="plocha" id="plocha"></details>
   </div>
 </div>
@@ -149,6 +187,8 @@ const p = (() => {
   try { return JSON.parse(localStorage.getItem('lux-zakazky')) || x; } catch (e) { return x; }
 })();
 let data = null, ulozeno = '';
+let tab = (() => { try { return localStorage.getItem('lux-zakazky-tab') === 'l' ? 'l' : 'z'; } catch (e) { return 'z'; } })();
+let otevrena = '', formular = false;   // telefon: rozbalená karta (z:<id> / o:<klíč>) a otevřený formulář
 
 if (!p.s || !p.t) $('bezOdkazu').hidden = false;
 else {
@@ -163,6 +203,8 @@ else {
   $('pridat').onclick = pridat;
   $('novyNazev').addEventListener('keydown', e => { if (e.key === 'Enter') pridat(); });
   $('pridatClovek').onclick = pridatCloveka;
+  $('tabZ').onclick = () => prepni('z'); $('tabL').onclick = () => prepni('l');
+  $('plus').onclick = () => { formular = !formular; vykresliMobil(); if (formular) $(tab === 'z' ? 'novyNazev' : 'novyJmeno').focus(); };
   ['novyJmeno', 'novyEmail'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') pridatCloveka(); }));
 }
 
@@ -188,7 +230,7 @@ async function pridat() {
   if (await volej('zakazky_pridat', { nazev: n }, $('pridat'))) {
     $('novyNazev').value = ''; toast('Zakázka „' + n + '“ založena. Teď zaškrtni, kdo na ní pracuje.');
     const nova = data.zakazky.find(z => z.nazev === n);
-    if (nova) { ulozeno = 'z:' + nova.id; vykresli(); const th = document.querySelector('[data-zak="' + nova.id + '"]'); if (th) th.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
+    if (nova) { ulozeno = 'z:' + nova.id; otevrena = 'z:' + nova.id; formular = false; vykresli(); const th = document.querySelector('[data-zak="' + nova.id + '"]'); if (th) th.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
   }
 }
 
@@ -202,7 +244,7 @@ async function pridatCloveka() {
   const k = $('novyOrg').value || (data.organizace[0] && data.organizace[0].k);
   if (!k) { zprava('chyba', 'Chybí firma, za kterou se doklady posílají. Napiš Víťovi.'); return; }
   if (await volej('zakazky_osoba_pridat', { k, jmeno, email }, $('pridatClovek'))) {
-    $('novyJmeno').value = ''; $('novyEmail').value = '';
+    $('novyJmeno').value = ''; $('novyEmail').value = ''; otevrena = 'o:' + k + '|' + jmeno; formular = false; vykresli();
     zprava('ok', '✓ ' + jmeno + ' přidán(a), odkaz s návodem odešel na ' + email + '. Teď mu v tabulce zaškrtni zakázky.');
   }
 }
@@ -223,7 +265,7 @@ function vykresli() {
   if (!lide.length && !aktivni.length) {
     t.innerHTML = '<tr><td class="prazdne">Zatím tu nejsou zakázky ani odesílatelé. Začni nahoře založením první zakázky.</td></tr>';
   } else {
-    let h = '<thead><tr><th>Odesílatel</th><th class="vse" title="Vidí všechny zakázky, i nově založené">⭐ Všechny<br><small style="font-weight:400">náčelník</small></th>';
+    let h = '<thead><tr><th>Odesílatel</th><th class="vse" title="Vidí všechny zakázky, i nově založené">⭐ Všechny<br><small style="font-weight:400">BIG BOSS</small></th>';
     aktivni.forEach(z => {
       h += '<th class="zak" data-zak="' + esc(z.id) + '"' + (ulozeno === 'z:' + z.id ? ' style="background:#eef6ef"' : '') + '>' +
         '<span class="nazev" data-prejmenovat="' + esc(z.id) + '" title="Kliknutím přejmenuješ">' + esc(z.nazev) + '</span>' +
@@ -259,13 +301,70 @@ function vykresli() {
   $('ukonceneSeznam').innerHTML = ukoncene.map(z => '<div class="uk"><span><b>' + esc(z.nazev) + '</b> · ' + (z.doklady ? slovoDokl(z.doklady) : 'bez dokladů') + '</span>' +
     '<span><button class="tlacitko vedlejsi male" data-obnovit="' + esc(z.id) + '">Znovu otevřít</button>' +
     (z.doklady ? '' : '<button class="tlacitko vedlejsi male" data-smazat="' + esc(z.id) + '">Smazat</button>') + '</span></div>').join('');
+  vykresliMobil();
 }
+
+function prepni(t) { tab = t; formular = false; try { localStorage.setItem('lux-zakazky-tab', t); } catch (e) { /* nevadí */ } vykresliMobil(); }
+/** Telefon: karty zakázek nebo lidí; klepnutím se karta rozbalí a zaškrtává se v ní. */
+function vykresliMobil() {
+  document.body.classList.toggle('form-z', formular && tab === 'z');
+  document.body.classList.toggle('form-l', formular && tab === 'l');
+  $('tabZ').className = tab === 'z' ? 'a' : ''; $('tabL').className = tab === 'l' ? 'a' : '';
+  $('plus').textContent = formular ? '✕ Zavřít' : tab === 'z' ? '＋ Nová zakázka' : '＋ Nový odesílatel';
+  if (!data) return;
+  const aktivni = data.zakazky.filter(z => z.aktivni);
+  const lide = [];
+  data.organizace.forEach(o => o.osoby.map(osobaObj).forEach(x => lide.push({ klic: o.k + '|' + x.jmeno, jmeno: x.jmeno, email: x.email || '', odeslano: x.odeslano || '' })));
+  $('tabZ').textContent = '🏗 Zakázky (' + aktivni.length + ')'; $('tabL').textContent = '👤 Lidé (' + lide.length + ')';
+  const jeVse = c => data.vse.includes(c.klic);
+  const karta = (id, nazev, pod, telo) => {
+    const o = otevrena === id;
+    return '<div class="mk' + (o ? ' o' : '') + '"><div class="mh" data-otevrit="' + esc(id) + '"><div class="mt"><div class="mn">' + nazev + '</div><div class="mp">' + pod + '</div></div>' +
+      '<span class="ms">' + (o ? '▴' : '▾') + '</span></div>' + (o ? '<div class="mb">' + telo + '</div>' : '') + '</div>';
+  };
+  let h = '';
+  if (tab === 'z') {
+    if (!aktivni.length) h = '<p class="prazdne">Zatím žádná zakázka. Založ ji tlačítkem ＋ nahoře.</p>';
+    aktivni.forEach(z => {
+      const kdo = lide.filter(c => !jeVse(c) && z.lide.includes(c.klic)).map(c => c.jmeno);
+      const pod = esc(kdo.length ? kdo.join(', ') : 'nikdo') + ' · ' + (z.doklady ? slovoDokl(z.doklady) : 'bez dokladů');
+      const telo = lide.map(c => {
+        const v = jeVse(c);
+        return '<label class="mr"><input type="checkbox" class="ch" data-z="' + esc(z.id) + '" data-o="' + esc(c.klic) + '"' + (v || z.lide.includes(c.klic) ? ' checked' : '') + (v ? ' disabled' : '') + '>' +
+          esc(c.jmeno) + (v ? '<span class="mx">⭐ vidí vše</span>' : '') + '</label>';
+      }).join('') + (lide.length ? '' : '<p class="minfo">Zatím žádní odesílatelé – přidej je v záložce Lidé.</p>') +
+        '<div class="makce"><span data-prejmenovat="' + esc(z.id) + '">✎ přejmenovat</span><button data-ukoncit="' + esc(z.id) + '">ukončit</button>' +
+        (z.doklady ? '' : '<button class="odebrat" data-smazat="' + esc(z.id) + '">smazat</button>') + '</div>';
+      h += karta('z:' + z.id, esc(z.nazev), pod, telo);
+    });
+  } else {
+    if (!lide.length) h = '<p class="prazdne">Zatím žádní odesílatelé. Přidej je tlačítkem ＋ nahoře.</p>';
+    lide.forEach(c => {
+      const v = jeVse(c);
+      const jeho = aktivni.filter(z => z.lide.includes(c.klic)).map(z => z.nazev);
+      const pod = v ? 'vidí všechny zakázky' : esc(jeho.length ? jeho.join(', ') : 'žádná zakázka');
+      const telo = aktivni.map(z => '<label class="mr"><input type="checkbox" class="ch" data-z="' + esc(z.id) + '" data-o="' + esc(c.klic) + '"' +
+          (v || z.lide.includes(c.klic) ? ' checked' : '') + (v ? ' disabled' : '') + '>' + esc(z.nazev) + '</label>').join('') +
+        '<label class="mr mvse"><input type="checkbox" class="ch" data-vse="' + esc(c.klic) + '"' + (v ? ' checked' : '') + '>⭐ Všechny (BIG BOSS)</label>' +
+        '<div class="minfo">' + (c.email ? esc(c.email) + (c.odeslano ? ' · odkaz poslán ' + esc(c.odeslano) : '') : 'bez e-mailu') + '</div>' +
+        '<div class="makce"><button data-odkaz="' + esc(c.klic) + '">📤 ' + (c.odeslano ? 'poslat odkaz znovu' : 'poslat odkaz') + '</button>' +
+        '<button class="odebrat" data-odebrat="' + esc(c.klic) + '">odebrat</button></div>';
+      h += karta('o:' + c.klic, esc(c.jmeno) + (v ? '<span class="mstitek">⭐ BIG BOSS</span>' : ''), pod, telo);
+    });
+  }
+  $('karty').innerHTML = h;
+}
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-otevrit]');
+  if (!m) return;
+  otevrena = otevrena === m.dataset.otevrit ? '' : m.dataset.otevrit; vykresliMobil();
+});
 
 // Kliknutí v tabulce: zaškrtnutí se uloží hned
 document.addEventListener('change', async e => {
   const ch = e.target;
   if (!ch.classList || !ch.classList.contains('ch')) return;
-  const td = ch.closest('td'); td.classList.add('ukl');
+  const td = ch.closest('td'); if (td) td.classList.add('ukl');
   const ok = ch.dataset.vse !== undefined
     ? await volej('zakazky_vse', { osoba: ch.dataset.vse, ano: ch.checked }, ch)
     : await volej('zakazky_prirazeni', { id: ch.dataset.z, osoba: ch.dataset.o, ano: ch.checked }, ch);
@@ -280,7 +379,7 @@ document.addEventListener('click', async e => {
       const o = data.organizace.find(x => x.k === k), x = o && o.osoby.map(osobaObj).find(y => y.jmeno === jmeno);
       let email = x && x.email;
       if (!email) {
-        const td = b.closest('td'); let inp = td.querySelector('input[type=email]');
+        const td = b.closest('td') || b.closest('.mb'); let inp = td.querySelector('input[type=email]');
         if (!inp) { inp = document.createElement('input'); inp.type = 'email'; inp.placeholder = 'E-mail'; inp.style.cssText = 'display:block;margin-top:4px;padding:5px 7px;font-size:.85rem'; td.append(inp); inp.focus(); b.textContent = 'odeslat'; return; }
         email = inp.value.trim();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { zprava('chyba', 'Napiš celý e-mail.'); inp.focus(); return; }
