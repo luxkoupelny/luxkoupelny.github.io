@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13253d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="LUX BIG BOSS">
+  <link rel="apple-touch-icon" href="ikona-bigboss-180.png">
+  <link rel="icon" href="ikona-bigboss-192.png">
+  <link rel="stylesheet" href="styl.css">
+  <title>Zaplatit – LUX BIG BOSS</title>
+  <style>
+    .karta { max-width: 640px; padding-left: 12px; padding-right: 12px; }
+    h1 { margin: 6px 4px 2px; font-size: 1.25rem; }
+    #nadpis { margin: 0; font-weight: 600; font-size: 1.1rem; line-height: 1.35; } #nadpis .po { color: #b3261e; }
+    .souhrn { margin: 0 4px 6px; color: var(--seda); font-size: .8rem; }
+    .sk { margin: 16px 4px 6px; font-weight: 700; color: var(--seda); font-size: .85rem; border-bottom: 2px solid #e3d3ad; padding-bottom: 3px; }
+    .pl { background: #fff; border: 1px solid #d5dbe2; border-left: 5px solid #ba9344; border-radius: 14px; padding: 12px 14px; margin: 14px 0; box-shadow: 0 2px 6px rgba(19,37,61,.08); }
+    .pl.g0 { background: #fdf0ef; border-color: #f2b8b5; border-left-color: #d93025; }
+    .pl.g1 { background: #fff7eb; border-color: #f5cf96; border-left-color: #e8890c; }
+    .pl.g2 { background: #f1f9f3; border-color: #b4dcbf; border-left-color: #2e8b47; }
+    .pl.g0.otevrena { border-color: #d93025; } .pl.g1.otevrena { border-color: #e8890c; } .pl.g2.otevrena { border-color: #2e8b47; }
+    .pl .qr svg, .pl .udaje { background: #fff; }
+    .pl.otevrena { border-width: 2px; border-left-width: 6px; box-shadow: 0 4px 14px rgba(19,37,61,.18); }
+    .pl.chybna { background: #f4f5f7; border: 2px dashed #b3261e; border-left: 6px solid #b3261e; }
+    .varovani { background: #fdecea; color: #8c1d18; border: 1px solid #f2b8b5; border-radius: 10px; padding: 9px 11px; margin: 10px 0 2px; font-size: .88rem; }
+    .pl .r { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .pl .kdo { font-weight: 700; font-size: 1rem; }
+    .pl .kc { font-weight: 700; font-size: 1.12rem; white-space: nowrap; }
+    .pl .info { font-size: .82rem; color: var(--seda); margin-top: 3px; }
+    .pl .po { color: #b3261e; font-weight: 600; }
+    .spl { display: inline-block; border: 1.5px solid transparent; border-radius: 8px; padding: 1px 7px; font-weight: 600; white-space: nowrap; }
+    .spl0 { border-color: #d93025; color: #b3261e; background: #fdecea; }
+    .spl1 { border-color: #e8890c; color: #8a4b00; background: #fff4e0; }
+    .spl2 { border-color: #2e8b47; color: #1a5e2b; background: #e8f5eb; }
+    .stitek { font-size: .7rem; font-weight: 700; padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
+    .stitek.pdp { background: #fff3cd; color: #7a4d00; } .stitek.zav { background: #e6f1e3; color: #1a5e2b; }
+    .qr { text-align: center; margin: 12px 0 8px; }
+    .qr svg { width: 210px; height: 210px; max-width: 70vw; max-height: 70vw; }
+    .tl { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+    .tl button { font: inherit; font-size: .85rem; padding: 9px 12px; border-radius: 10px; border: 1px solid #c9d1da; background: #fff; color: #13253d; cursor: pointer; }
+    .tl button.hl { background: #13253d; color: #fff; border-color: #13253d; }
+    .tl button.ok { color: #1a5e2b; border-color: #9fd0aa; }
+    .tl button.ok.potvrdit { background: #1a5e2b; color: #fff; }
+    .udaje { font-size: .85rem; margin: 8px 0 0; width: 100%; border-collapse: collapse; }
+    .udaje td { padding: 3px 4px; } .udaje td:first-child { color: var(--seda); width: 40%; }
+    .obr { position: fixed; inset: 0; background: rgba(10,20,35,.85); z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; color: #fff; text-align: center; }
+    .obr img { width: 80vw; max-width: 360px; background: #fff; border-radius: 12px; }
+    .obr button { margin-top: 16px; font: inherit; padding: 10px 18px; border-radius: 10px; border: 0; background: #fff; color: #13253d; }
+  </style>
+</head>
+<body class="f-platby">
+<div class="karta">
+  <header class="zahlavi">
+    <img class="logo" src="logo.png" alt="LUX Koupelny">
+    <h1 class="funkce"><span class="fi"><svg viewBox="0 0 24 24" shape-rendering="crispEdges"><g fill="currentColor"><path d="M2 2h8v8H2zM14 2h8v8h-8zM2 14h8v8H2z"/></g><g fill="#fff"><path d="M3.5 3.5h5v5h-5zM15.5 3.5h5v5h-5zM3.5 15.5h5v5h-5z"/></g><g fill="currentColor"><path d="M5 5h2v2H5zM17 5h2v2h-2zM5 17h2v2H5zM12 2h1.5v3H12zM12 7h1.5v4H12zM2 12h4v1.5H2zM8 12h6v1.5H8zM14 14h3v3h-3zM19 14h3v1.5h-3zM18 18h4v4h-4zM14 19h2.5v3H14z"/></g></svg></span>Zaplatit</h1>
+  </header>
+  <div id="bezOdkazu" hidden><h1>Chybí odkaz</h1><p>Otevři odkaz z e-mailu „Přehled plateb k úhradě“.</p></div>
+  <div id="aplikace" hidden>
+    <div class="horni" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <p id="nadpis">K zaplacení</p>
+      <button class="tlacitko vedlejsi male" id="obnovit">↻ Obnovit</button>
+    </div>
+    <p class="souhrn" id="souhrn"></p>
+    <div id="zprava"></div>
+    <div id="seznam"></div>
+    <p class="rada" style="margin:16px 4px">Jak zaplatit: klepni na <b>Uložit QR do Fotek</b> a v bankovní aplikaci zvol QR platbu z obrázku (z galerie). Nebo si údaje zkopíruj tlačítky a vlož do platby. Po zaplacení klepni na <b>Zaplaceno</b> a platba se Ti přestane nabízet.</p>
+    <details class="plocha" id="plocha"></details>
+  </div>
+</div>
+
+<script src="spolecne.js"></script>
+<script src="ucty.js"></script>
+<script src="qrcode.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// Odkaz: ?s=<nasazení>&d=<doména>&t=<token klienta>; uloží se, aby fungovala i ikona na ploše
+const p = (() => {
+  const q = new URLSearchParams(location.search);
+  const x = { s: q.get('s') || '', d: q.get('d') || '', t: q.get('t') || '' };
+  if (x.s && x.t) { localStorage.setItem('lux-platby', JSON.stringify(x)); return x; }
+  try { return JSON.parse(localStorage.getItem('lux-platby')) || x; } catch (e) { return x; }
+})();
+let data = null;
+let otevrena = '';   // vždy nejvýš jedna otevřená platba (jediný QR na obrazovce)
+const kc = n => Number(n).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kč';
+const dt = iso => { if (!iso) return ''; const [r, m, d] = iso.split('-'); return Number(d) + '. ' + Number(m) + '. ' + r; };
+function zprava(typ, text) { const z = $('zprava'); z.className = typ ? 'zprava ' + typ : ''; z.textContent = text; }
+
+if (!p.s || !p.t) {
+  $('bezOdkazu').hidden = false;
+} else {
+  $('aplikace').hidden = false;
+  const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&t=' + p.t;
+  if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);
+  pripojManifest('lux.webmanifest', odkaz.replace(/lux-[a-z]+\.html/, 'lux.html'));   // instaluje se vždy celá aplikace LUX BIG BOSS
+  navodPlocha($('plocha'), odkaz.replace(/lux-[a-z]+\.html/, 'lux.html'), 'lux-kolja-plocha-skryt', true, true);
+  try { data = JSON.parse(localStorage.getItem('lux-platby-data')); if (data) vykresli(); } catch (e) { data = null; }
+  volej('klient_platby');
+  $('obnovit').onclick = ev => volej('klient_platby', {}, ev.target);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) volej('klient_platby'); });
+}
+
+async function volej(akce, extra, tlacitko) {
+  if (tlacitko) tlacitko.disabled = true;
+  if (!data) zprava('info', 'Načítám platby…');
+  try {
+    data = await api({ s: p.s, d: p.d }, Object.assign({ akce, t: p.t }, extra || {}));
+    try { localStorage.setItem('lux-platby-data', JSON.stringify(data)); } catch (e) { /* nevadí */ }
+    zprava('', '');
+    vykresli();
+    return true;
+  } catch (e) { zprava('chyba', e.message || String(e)); return false; }
+  finally { if (tlacitko) tlacitko.disabled = false; }
+}
+
+function vykresli() {
+  const f = n => String(n).padStart(2, '0'), d = new Date();
+  const dnes = d.getFullYear() + '-' + f(d.getMonth() + 1) + '-' + f(d.getDate());
+  const za7 = new Date(d.getTime() + 7 * 864e5), d7 = za7.getFullYear() + '-' + f(za7.getMonth() + 1) + '-' + f(za7.getDate());
+  const skupina = pl => !pl.splatnost ? 3 : pl.splatnost < dnes ? 0 : pl.splatnost <= d7 ? 1 : 2;
+  const NAZVY = ['Po splatnosti', 'Splatné do 7 dní', 'Splatné za více než 7 dní', 'Bez data splatnosti'];
+  const platby = (data.platby || []).slice().sort((a, b) => skupina(a) - skupina(b) || String(a.splatnost).localeCompare(String(b.splatnost)));
+  const czk = platby.filter(x => x.mena === 'CZK').reduce((s, x) => s + x.castka, 0);
+  const po = platby.filter(x => skupina(x) === 0).length;
+  const n = platby.length, slovo = n === 1 ? 'platba' : n < 5 ? 'platby' : 'plateb';
+  $('nadpis').innerHTML = !n ? 'Ahoj Koljo, nemáš nic k zaplacení 👍'
+    : 'Ahoj Koljo, k zaplacení máš ' + n + ' ' + slovo + ' za ' + kc(czk) + '.' + (po ? ' <span class="po">(' + po + ' po splatnosti)</span>' : '');
+  $('souhrn').textContent = data.aktualizovano ? 'stav k ' + data.aktualizovano : '';
+  const s = $('seznam'); s.innerHTML = '';
+  if (!platby.length) return;
+  if (!platby.some(pl => klicPlatby(pl) === otevrena)) otevrena = platby.length === 1 ? klicPlatby(platby[0]) : '';
+  let sk = -1;
+  platby.forEach(pl => {
+    const g = skupina(pl);
+    if (g !== sk) { sk = g; const h = document.createElement('div'); h.className = 'sk'; h.textContent = NAZVY[g]; s.append(h); }
+    s.append(karta(pl, g));
+  });
+}
+
+function klicPlatby(pl) { return pl.id + '|' + pl.splatnost; }
+function karta(pl, g) {
+  const klic = klicPlatby(pl), jeOtevrena = klic === otevrena;
+  const spatnyUcet = kontrolaUctu(pl.ucet).chyba || '';
+  if (spatnyUcet) pl = Object.assign({}, pl, { qr: '' });   // chybný účet: žádný QR, ať se nezaplatí jinam
+  const el = document.createElement('div'); el.className = 'pl g' + g + (jeOtevrena ? ' otevrena' : '') + (spatnyUcet ? ' chybna' : '');
+  const castka = pl.mena === 'CZK' ? kc(pl.castka) : pl.castka + ' ' + esc(pl.mena);
+  const radky = [['Příjemce', esc(pl.prijemce)], ['Účet', esc(pl.ucet)], ['Částka', castka], ['Var. symbol', esc(pl.vs)], ['Spec. symbol', esc(pl.ss)], ['Konst. symbol', esc(pl.ks)],
+    ['Zpráva', esc(pl.typ === 'zavazek' ? pl.popis : pl.cislo ? 'faktura ' + pl.cislo : '')]].filter(r => r[1]);
+  el.innerHTML = '<div class="r"><span class="kdo">' + esc(pl.prijemce) + '</span><span class="kc">' + castka + '</span></div>' +
+    '<div class="info">' + [pl.splatnost ? '<span class="spl spl' + g + '">' + (g === 0 ? 'po splatnosti ' : 'splatnost ') + dt(pl.splatnost) + '</span>' : 'bez splatnosti',
+      pl.cislo ? 'faktura ' + esc(pl.cislo) : '', pl.typ === 'zavazek' && pl.popis ? esc(pl.popis) : '',
+      pl.pdp ? '<span class="stitek pdp" title="Přenesená daňová povinnost">PDP – bez DPH</span>' : '', pl.opakovani ? '<span class="stitek zav">' + (pl.opakovani === 'ctvrtletne' ? 'každé čtvrtletí' : 'každý měsíc') + '</span>' : ''].filter(Boolean).join(' · ') + '</div>' +
+    (spatnyUcet ? '<p class="varovani">⚠️ <b>Tuhle platbu zatím neplať.</b> Číslo účtu příjemce je chybné (' + esc(pl.ucet) + '). Víťa ho opraví.</p>' : '') +
+    (spatnyUcet ? '' : jeOtevrena ? (pl.qr ? '<div class="qr" data-qr></div>' : '<p class="rada" style="color:#b3261e">Chybí účet – QR nejde vytvořit, použij údaje níže.</p>') +
+      '<table class="udaje">' + radky.map(r => '<tr><td>' + r[0] + '</td><td><b>' + r[1] + '</b></td></tr>').join('') + '</table>' +
+      '<div class="tl">' + (pl.qr ? '<button class="hl" data-a="foto">📷 Uložit QR do Fotek</button>' : '') +
+        '<button data-a="ucet">Kopírovat účet</button><button data-a="castka">Kopírovat částku</button>' +
+        (pl.vs ? '<button data-a="vs">Kopírovat VS</button>' : '') + (pl.ss ? '<button data-a="ss">Kopírovat SS</button>' : '') + (pl.ks ? '<button data-a="ks">Kopírovat KS</button>' : '') +
+        '<button class="ok" data-a="zaplaceno">✓ Zaplaceno</button><button data-a="zavrit">Skrýt</button></div>'
+      : '<div class="tl"><button class="hl" data-a="otevrit">▦ Zobrazit QR a údaje</button></div>');
+  const na = (a, fn) => { const b = el.querySelector('[data-a=' + a + ']'); if (b) b.onclick = ev => fn(ev.target); };
+  if (jeOtevrena && pl.qr) {
+    const q = qrcode(0, 'M'); q.addData(pl.qr, 'Byte'); q.make();
+    el.querySelector('[data-qr]').innerHTML = q.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+  }
+  na('otevrit', () => { otevrena = klic; vykresli(); const o = document.querySelector('.pl.otevrena'); if (o) o.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  na('zavrit', () => { otevrena = ''; vykresli(); });
+  na('foto', () => ulozitQr(pl));
+  na('ucet', b => kopiruj(pl.iban && /^CZ/.test(pl.iban) && !/\//.test(pl.ucet) ? pl.iban : pl.ucet, b));
+  na('castka', b => kopiruj(String(pl.castka.toFixed(2)).replace('.', ','), b));
+  na('vs', b => kopiruj(pl.vs, b)); na('ss', b => kopiruj(pl.ss, b)); na('ks', b => kopiruj(pl.ks, b));
+  na('zaplaceno', b => {
+    if (!b.dataset.potvrdit) {
+      b.dataset.potvrdit = '1'; b.classList.add('potvrdit'); b.textContent = 'Opravdu zaplaceno? Klepni znovu';
+      setTimeout(() => { delete b.dataset.potvrdit; b.classList.remove('potvrdit'); b.textContent = '✓ Zaplaceno'; }, 5000);
+      return;
+    }
+    volej('klient_zaplaceno', { id: pl.id, splatnost: pl.splatnost }, b).then(ok => { if (ok) { otevrena = ''; vykresli(); toast('Díky, platba je označená jako zaplacená'); } });
+  });
+  return el;
+}
+
+/** QR jako obrázek PNG: iPhone nabídne „Uložit obrázek“ (sdílení), jinak se obrázek ukáže k podržení prstem. */
+async function ulozitQr(pl) {
+  const q = qrcode(0, 'M'); q.addData(pl.qr, 'Byte'); q.make();
+  const n = q.getModuleCount(), bunka = 10, okraj = 4 * bunka, popisek = 70, w = n * bunka + 2 * okraj;
+  const c = document.createElement('canvas'); c.width = w; c.height = w + popisek;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let s = 0; s < n; s++) if (q.isDark(r, s)) g.fillRect(okraj + s * bunka, okraj + r * bunka, bunka, bunka);
+  g.font = 'bold 22px -apple-system, Arial, sans-serif'; g.textAlign = 'center';
+  g.fillText(String(pl.prijemce).slice(0, 34), w / 2, w + 22);
+  g.font = '20px -apple-system, Arial, sans-serif';
+  g.fillText((pl.mena === 'CZK' ? kc(pl.castka) : pl.castka + ' ' + pl.mena) + (pl.splatnost ? ' · splatnost ' + dt(pl.splatnost) : ''), w / 2, w + 52);
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  const nazev = 'QR platba ' + String(pl.prijemce).replace(/[\\/:*?"<>|]/g, '').slice(0, 40) + '.png';
+  try {
+    const soubor = new File([blob], nazev, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [soubor] })) { await navigator.share({ files: [soubor] }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const o = document.createElement('div'); o.className = 'obr';
+  o.innerHTML = '<p>Podrž prstem obrázek a zvol <b>Přidat do Fotek</b> (v počítači: pravé tlačítko → Uložit obrázek).</p><img alt="QR platba"><button>Zavřít</button>';
+  o.querySelector('img').src = c.toDataURL('image/png');
+  o.querySelector('button').onclick = () => o.remove();
+  document.body.append(o);
+}
+</script>
+</body>
+</html>

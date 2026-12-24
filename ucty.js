@@ -1,4 +1,4 @@
-/* LUX Koupelny – kontrola čísla účtu (Doklady účetní i stránka K zaplacení). Samostatný soubor:
+/* LUX Koupelny – kontrola čísla účtu (LUX Účetní i stránka K zaplacení). Samostatný soubor:
  * nová adresa se vždy stáhne ze sítě, nehrozí starší verze z paměti telefonu. */
 /** Kontrola účtu (stejná jako na serveru): modulo 11, kód banky podle číselníku ČNB, IBAN modulo 97. → { chyba } / { varovani } / {} */
 const KODY_BANK = '0100 0300 0600 0710 0800 2010 2060 2070 2100 2200 2220 2250 2260 2275 2600 2700 3030 3050 3060 3500 4000 4300 5500 5800 6000 6100 6200 6210 6300 6363 6700 6800 7910 7950 7960 7970 7990 8030 8040 8060 8090 8150 8190 8198 8199 8200 8220 8250 8255 8265 8270 8280 8293 8299 8500'.split(' ');

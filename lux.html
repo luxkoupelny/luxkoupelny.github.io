@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#13253d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="LUX">
-  <link rel="apple-touch-icon" href="ikona-180.png">
-  <link rel="icon" href="favicon.png">
+  <meta name="apple-mobile-web-app-title" content="LUX BIG BOSS">
+  <link rel="apple-touch-icon" href="ikona-bigboss-180.png">
+  <link rel="icon" href="ikona-bigboss-192.png">
   <link rel="stylesheet" href="styl.css">
-  <title>LUX</title>
+  <title>LUX BIG BOSS</title>
   <style>
 .karta { max-width: 980px; padding: 20px 26px 26px; }
 .horni { display:flex; align-items:center; justify-content:center; gap:16px; border-bottom:1px solid #e6e9ee; padding-bottom:12px; margin-bottom:18px; }
@@ -44,10 +44,10 @@
 </style>
 </head>
 <body>
-<!-- Aplikace LUX pro Kolju: rozcestník Poslat doklad / Zaplatit / Zakázky a lidé. Odkaz ?s=…&d=…&t=<KLIENT_TOKEN> -->
+<!-- Aplikace LUX BIG BOSS pro Kolju: rozcestník Poslat doklad / Zaplatit / Zakázky a lidé. Odkaz ?s=…&d=…&t=<KLIENT_TOKEN> -->
 <div class="karta">
   <header class="zahlavi"><img class="logo" src="logo.png" alt="LUX Koupelny"></header>
-  <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Aplikace LUX – vše na jednom místě“.</p></div>
+  <div id="bezOdkazu" hidden><p>Chybí odkaz. Otevři odkaz z e-mailu „Aplikace LUX BIG BOSS – vše na jednom místě“.</p></div>
   <div id="aplikace" hidden>
     <div class="dlazdice">
       <a class="dl" id="dlDoklad" style="--b:#1f7a3a"><span class="ik">📷</span><div class="txt"><div class="n">Poslat doklad</div></div><div class="st" id="stDoklad"></div></a>
@@ -81,8 +81,8 @@ else {
   try { localStorage.setItem('lux-rozcestnik', odkaz); } catch (e) { /* bez tlačítka zpět */ }   // ostatní stránky ukážou „← LUX“
   pripojManifest('lux.webmanifest', odkaz);
   navodPlocha($('plocha'), odkaz, 'lux-kolja-plocha-skryt', true, true);
-  $('dlPlatby').href = 'platby.html' + zaklad + '&t=' + p.t + '&z=1';
-  $('dlZakazky').href = 'zakazky.html' + zaklad + '&t=' + p.t + '&z=1';
+  $('dlPlatby').href = 'lux-platby.html' + zaklad + '&t=' + p.t;
+  $('dlZakazky').href = 'lux-zakazky.html' + zaklad + '&t=' + p.t;
   try { data = JSON.parse(localStorage.getItem('lux-kolja-data')); } catch (e) { data = null; }
   vykresli();
   api({ s: p.s, d: p.d }, { akce: 'zakazky_rozcestnik', t: p.t }).then(d => {
@@ -114,7 +114,7 @@ function stitky(el, l) { $(el).innerHTML = l.map(([t, c]) => '<span class="' + (
 
 function vykresli() {
   if (!data) return;
-  $('dlDoklad').href = 'index.html' + zaklad + '&k=' + data.k + (data.j ? '&j=' + encodeURIComponent(data.j) : '');
+  $('dlDoklad').href = 'lux-doklad.html' + zaklad + '&k=' + data.k + (data.j ? '&j=' + encodeURIComponent(data.j) : '');
   cekajiciDoklady(data.k).then(n => stitky('stDoklad', n ? [[sklon(n, 'doklad čeká', 'doklady čekají', 'dokladů čeká') + ' na odeslání', 'ora']] : [['✓ vše odesláno', 'zel']]));
   const pl = data.platby || {};
   const s = [];

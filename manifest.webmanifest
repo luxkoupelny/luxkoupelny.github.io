@@ -1,6 +1,6 @@
 {
-  "name": "Poslat doklad – LUX Koupelny",
-  "short_name": "Poslat doklad",
+  "name": "LUX Doklady",
+  "short_name": "LUX Doklady",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./index.html",
@@ -9,7 +9,7 @@
   "theme_color": "#13253d",
   "lang": "cs",
   "icons": [
-    { "src": "ikona-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "ikona-odesilatel-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikona-odesilatel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
