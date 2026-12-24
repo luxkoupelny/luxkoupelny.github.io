@@ -1089,11 +1089,12 @@ function radekPlatby(d, po) {
 
 // ---------------------------------------------------------------- ruční závazky (Platby.gs na serveru)
 const OPAKOVANI = { '': 'jednorázově', mesicne: 'každý měsíc', ctvrtletne: 'každé čtvrtletí' };
+const OBDOBI = { nic: 'neuvádět', stejny: 'měsíc splatnosti (sociální: splatnost 31. 1. = za leden)', predchozi: 'předchozí měsíc (zdravotní, DPH: splatnost 8. 2. = za leden)' };
 /** Ruční závazky jako položky platebního kalendáře (jen nejbližší nezaplacená splatnost). */
 function zavazkyPlateb() {
   return (data && data.zavazky || []).filter(x => x.splatnost && x.castka > 0).map(x => ({
     doklad: x.id, kdo: '', zavazek: x,
-    z: { druh: 'zavazek', dodavatel: x.prijemce, castka: x.castka, mena: 'CZK', splatnost: x.splatnost, vs: x.vs, ss: x.ss, ks: x.ks, ucet: x.ucet, popis: x.zprava, cislo: '' } }));
+    z: { druh: 'zavazek', dodavatel: x.prijemce, castka: x.castka, mena: 'CZK', splatnost: x.splatnost, vs: x.vs, ss: x.ss, ks: x.ks, ucet: x.ucet, popis: [x.zprava, x.obdobi].filter(Boolean).join(' '), cislo: '' } }));
 }
 
 function radekZavazku(d, po) {
@@ -1101,7 +1102,7 @@ function radekZavazku(d, po) {
   el.className = 'dok plg' + po + (vybrany === d.doklad ? ' vybrany' : '');
   el.innerHTML = '<div class="levo"><div class="r1"><span class="c spl spl' + po + '">' + dt(z.splatnost) + '</span>' +
     '<span class="n">' + esc(x.id) + '</span><span class="stitek zavazek">Závazek</span>' +
-    '<span class="k"><b>' + esc(x.prijemce) + '</b>' + (x.zprava ? ' · ' + esc(x.zprava) : '') + '</span></div>' +
+    '<span class="k"><b>' + esc(x.prijemce) + '</b>' + (x.zprava || x.obdobi ? ' · ' + esc([x.zprava, x.obdobi].filter(Boolean).join(' ')) : '') + '</span></div>' +
     '<div class="r2">' + ['účet ' + esc(x.ucet), x.vs ? 'VS ' + esc(x.vs) : '', x.ss ? 'SS ' + esc(x.ss) : '', x.ks ? 'KS ' + esc(x.ks) : '', esc(OPAKOVANI[x.opakovani] || ''),
       x.zaplacenoDo ? 'zaplaceno do ' + dt(x.zaplacenoDo) : ''].filter(Boolean).join(' · ') + '</div>' +
     (x.poznamka ? '<div class="r2">📝 ' + esc(x.poznamka) + '</div>' : '') +
@@ -1122,11 +1123,11 @@ function radekZavazku(d, po) {
 
 /** Šablony pro OSVČ bez zaměstnanců a plátce DPH. Účet a symboly se doplní podle pokynů úřadu / pojišťovny. */
 const SABLONY = {
-  socialni: { prijemce: 'OSSZ – sociální pojištění OSVČ', zprava: 'Záloha sociální pojištění', opakovani: 'mesicne', splatnost: (r, m) => new Date(r, m + 1, 0),
+  socialni: { prijemce: 'OSSZ – sociální pojištění OSVČ', zprava: 'Záloha sociální pojištění', opakovani: 'mesicne', obdobi: 'stejny', splatnost: (r, m) => new Date(r, m + 1, 0),
     rada: 'Záloha za měsíc je splatná do konce téhož měsíce. Účet příslušné OSSZ a variabilní symbol najdete na ePortálu ČSSZ nebo v dopise od OSSZ.' },
-  zdravotni: { prijemce: 'Zdravotní pojišťovna – pojištění OSVČ', zprava: 'Záloha zdravotní pojištění', opakovani: 'mesicne', splatnost: (r, m) => new Date(r, m + 1, 8),
+  zdravotni: { prijemce: 'Zdravotní pojišťovna – pojištění OSVČ', zprava: 'Záloha zdravotní pojištění', opakovani: 'mesicne', obdobi: 'predchozi', splatnost: (r, m) => new Date(r, m + 1, 8),
     rada: 'Záloha za měsíc je splatná do 8. dne následujícího měsíce. Účet pro OSVČ a variabilní symbol podle pokynů vaší pojišťovny.' },
-  dph: { prijemce: 'Finanční úřad – DPH', zprava: 'DPH', opakovani: 'mesicne', splatnost: (r, m) => new Date(r, m + 1, 25),
+  dph: { prijemce: 'Finanční úřad – DPH', zprava: 'DPH', opakovani: 'mesicne', obdobi: 'predchozi', splatnost: (r, m) => new Date(r, m + 1, 25),
     rada: 'DPH je splatná do 25. dne po skončení zdaňovacího období (měsíc nebo čtvrtletí). Účet finančního úřadu pro DPH (předčíslí 705) a variabilní symbol podle pokynů finanční správy (obvykle DIČ bez CZ). Částku doplňte podle přiznání.' },
 };
 
@@ -1151,6 +1152,7 @@ function formularZavazku(x) {
     pole('castka', 'Částka (Kč)', typeof v.castka === 'number' ? String(v.castka).replace('.', ',') : v.castka) +
     pole('splatnost', x && x.opakovani ? 'První splatnost' : 'Splatnost', v.prvni, 'date') +
     '<div><label>Opakování</label><select name="opakovani">' + Object.keys(OPAKOVANI).map(k => '<option value="' + k + '"' + (k === v.opakovani ? ' selected' : '') + '>' + OPAKOVANI[k] + '</option>').join('') + '</select></div>' +
+    '<div class="cela" style="grid-column:span 2"><label>Za období (doplní se k zprávě, např. „za leden 2027“)</label><select name="obdobi">' + Object.keys(OBDOBI).map(k => '<option value="' + k + '"' + (k === (v.obdobiTyp || 'nic') ? ' selected' : '') + '>' + OBDOBI[k] + '</option>').join('') + '</select></div>' +
     pole('vs', 'Var. symbol', v.vs) + pole('ss', 'Spec. symbol', v.ss) + pole('ks', 'Konst. symbol', v.ks) +
     pole('zprava', 'Zpráva pro příjemce', v.zprava, 'text', ' style="grid-column:span 2"') + pole('poznamka', 'Poznámka', v.poznamka, 'text', ' style="grid-column:span 2"') +
     '<div class="cela"><p class="chyba-form" data-chyba hidden></p><button class="tlacitko hlavni male">Uložit</button><button class="tlacitko vedlejsi male" type="button" data-zavrit>Zavřít</button></div>';
@@ -1160,7 +1162,7 @@ function formularZavazku(x) {
     const t = SABLONY[sab.value]; f.querySelector('[data-rada]').textContent = t ? t.rada : '';
     if (!t) return;
     const d = new Date(), sp = t.splatnost(d.getFullYear(), d.getMonth()), p2 = n => String(n).padStart(2, '0');
-    h('prijemce').value = t.prijemce; h('zprava').value = t.zprava; h('opakovani').value = t.opakovani;
+    h('prijemce').value = t.prijemce; h('zprava').value = t.zprava; h('opakovani').value = t.opakovani; h('obdobi').value = t.obdobi || 'nic';
     h('splatnost').value = sp.getFullYear() + '-' + p2(sp.getMonth() + 1) + '-' + p2(sp.getDate());
   };
   const klic = x ? 'zv' + x.id : 'zvnovy';
@@ -1174,7 +1176,7 @@ function formularZavazku(x) {
     if (vada) { chyba(vada); return; }
     chyba(''); ev.target.textContent = 'Ukládám…';
     const ok = await volej('ucetni_zavazek', { id: x ? x.id : '', prijemce: h('prijemce').value, ucet: h('ucet').value, castka: h('castka').value, splatnost: h('splatnost').value,
-      opakovani: h('opakovani').value, vs: h('vs').value, ss: h('ss').value, ks: h('ks').value, zprava: h('zprava').value, poznamka: h('poznamka').value }, ev.target);
+      opakovani: h('opakovani').value, vs: h('vs').value, ss: h('ss').value, ks: h('ks').value, zprava: h('zprava').value, poznamka: h('poznamka').value, obdobi: h('obdobi').value }, ev.target);
     ev.target.textContent = 'Uložit';
     if (ok) { otevrene.delete(klic); vykresli(); toast('Závazek uložen'); }
     else chyba(($('zprava').textContent || 'Uložení se nepovedlo.') + ' Vyplněné údaje zůstaly, zkuste Uložit znovu.');

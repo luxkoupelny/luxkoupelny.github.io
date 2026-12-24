@@ -1,5 +1,5 @@
-// VERZE 2026-12-20 15:30 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PLATBY = '2026-12-20 15:30';
+// VERZE 2026-12-24 12:00 · LUX Koupelny · Platby.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_PLATBY = '2026-12-24 12:00';
 /**
  * LUX Koupelny – Platby.gs   (nový soubor, vkládá se do Apps Scriptu vedle Sprava.gs, Prijem.gs, Zpracovani.gs)
  * ----------------------------------------------------------------------------
@@ -15,16 +15,20 @@ const VERZE_PLATBY = '2026-12-20 15:30';
 const LIST_POTVRZENE = 'Potvrzené platby';
 const LIST_ZAVAZKY = 'Závazky';
 const ZV = { ID: 1, PRIJEMCE: 2, UCET: 3, CASTKA: 4, VS: 5, SS: 6, KS: 7, SPLATNOST: 8, OPAKOVANI: 9, ZPRAVA: 10,
-  POZNAMKA: 11, ZAPLACENO_DO: 12, VYTVORENO: 13, AKTIVNI: 14 };
+  POZNAMKA: 11, ZAPLACENO_DO: 12, VYTVORENO: 13, AKTIVNI: 14, OBDOBI: 15 };
 const ZV_HLAVICKA = ['ID', 'Příjemce', 'Účet', 'Částka', 'Var. symbol', 'Spec. symbol', 'Konst. symbol', 'Splatnost (první)',
-  'Opakování', 'Zpráva pro příjemce', 'Poznámka', 'Zaplaceno do', 'Vytvořeno', 'Aktivní'];
+  'Opakování', 'Zpráva pro příjemce', 'Poznámka', 'Zaplaceno do', 'Vytvořeno', 'Aktivní', 'Za období'];
 
 // ============================================================================
 // ZÁVAZKY (ruční)
 // ============================================================================
 function listZavazku_(ss) {
   let sh = ss.getSheetByName(LIST_ZAVAZKY);
-  if (sh) return sh;
+  if (sh) {
+    if (!sh.getRange(1, ZV.OBDOBI).getValue()) sh.getRange(1, ZV.OBDOBI).setValue(ZV_HLAVICKA[ZV.OBDOBI - 1])   // starší list bez sloupce Za období
+      .setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff').setWrap(true);
+    return sh;
+  }
   sh = ss.insertSheet(LIST_ZAVAZKY);
   sh.getRange(1, 1, 1, ZV_HLAVICKA.length).setValues([ZV_HLAVICKA])
     .setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff').setWrap(true);
@@ -49,9 +53,31 @@ function splatnostZavazku_(r) {
   const zapl = r[ZV.ZAPLACENO_DO - 1] instanceof Date ? r[ZV.ZAPLACENO_DO - 1] : null;
   const krok = { mesicne: 1, ctvrtletne: 3 }[r[ZV.OPAKOVANI - 1]];
   if (!krok) return zapl ? null : prvni;
+  // První splatnost poslední den v měsíci (OSSZ) → i v dalších měsících poslední den (31. 1., 28. 2., 31. 3.…)
+  const den = prvni.getDate() === new Date(prvni.getFullYear(), prvni.getMonth() + 1, 0).getDate() ? 31 : prvni.getDate();
   let d = prvni;
-  for (let i = 1; zapl && d <= zapl && i < 600; i++) d = denVMesici_(prvni.getFullYear(), prvni.getMonth() + i * krok, prvni.getDate());
+  for (let i = 1; zapl && d <= zapl && i < 600; i++) d = denVMesici_(prvni.getFullYear(), prvni.getMonth() + i * krok, den);
   return d;
+}
+
+/** Za jaké období platba je: stejny = měsíc splatnosti (OSSZ), predchozi = předchozí měsíc (zdravotní, DPH), nic = neuvádět.
+ *  Prázdné (starší závazky) se odhadne podle příjemce, ať se OSSZ a VZP nemusí zadávat znovu. */
+function obdobiTyp_(r) {
+  const t = String(r[ZV.OBDOBI - 1] || '');
+  if (['stejny', 'predchozi', 'nic'].indexOf(t) >= 0) return t;
+  if (!r[ZV.OPAKOVANI - 1]) return 'nic';
+  const kdo = String(r[ZV.PRIJEMCE - 1]) + ' ' + String(r[ZV.ZPRAVA - 1]);
+  if (/OSSZ|ČSSZ|CSSZ|sociáln/i.test(kdo)) return 'stejny';
+  if (/VZP|ZPMV|OZP|VoZP|ČPZP|CPZP|RBP|pojišťovn|zdravotn|DPH|finanční/i.test(kdo)) return 'predchozi';
+  return 'nic';
+}
+const MESICE_ = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+/** „za leden 2027“ / „za 1. čtvrtletí 2027“ podle splatnosti, nebo ''. */
+function textObdobi_(splatnost, typ, opakovani) {
+  if (!(splatnost instanceof Date) || (typ !== 'stejny' && typ !== 'predchozi')) return '';
+  const d = new Date(splatnost.getFullYear(), splatnost.getMonth() - (typ === 'predchozi' ? 1 : 0), 1);
+  if (opakovani === 'ctvrtletne') return 'za ' + (Math.floor(d.getMonth() / 3) + 1) + '. čtvrtletí ' + d.getFullYear();
+  return 'za ' + MESICE_[d.getMonth()] + ' ' + d.getFullYear();
 }
 
 function zavazkyVse_(ss) {
@@ -61,6 +87,7 @@ function zavazkyVse_(ss) {
   return sh.getRange(2, 1, sh.getLastRow() - 1, ZV_HLAVICKA.length).getValues()
     .filter(r => r[ZV.ID - 1] && r[ZV.AKTIVNI - 1] !== false)
     .map(r => ({
+      obdobiTyp: obdobiTyp_(r), obdobi: textObdobi_(splatnostZavazku_(r), obdobiTyp_(r), String(r[ZV.OPAKOVANI - 1] || '')),
       id: String(r[ZV.ID - 1]), prijemce: String(r[ZV.PRIJEMCE - 1]), ucet: String(r[ZV.UCET - 1]),
       castka: typeof r[ZV.CASTKA - 1] === 'number' ? r[ZV.CASTKA - 1] : null,
       vs: String(r[ZV.VS - 1]), ss: String(r[ZV.SS - 1]), ks: String(r[ZV.KS - 1]),
@@ -85,7 +112,8 @@ function ulozZavazek_(p) {
   if (!splatnost) throw new Error('Vyplňte splatnost.');
   const cisla = (t, n) => String(t || '').replace(/\D/g, '').slice(0, n);
   const radek = [p.id || '', prijemce, ucet, Math.round(castka * 100) / 100, cisla(p.vs, 10), cisla(p.ss, 10), cisla(p.ks, 4), splatnost,
-    ['mesicne', 'ctvrtletne'].indexOf(p.opakovani) >= 0 ? p.opakovani : '', String(p.zprava || '').slice(0, 60), String(p.poznamka || '').slice(0, 200), '', new Date(), true];
+    ['mesicne', 'ctvrtletne'].indexOf(p.opakovani) >= 0 ? p.opakovani : '', String(p.zprava || '').slice(0, 60), String(p.poznamka || '').slice(0, 200), '', new Date(), true,
+    ['stejny', 'predchozi', 'nic'].indexOf(p.obdobi) >= 0 ? p.obdobi : ''];
   if (p.id) {
     const i = sh.getLastRow() > 1 ? sh.getRange(2, ZV.ID, sh.getLastRow() - 1, 1).getValues().findIndex(r => String(r[0]) === String(p.id)) : -1;
     if (i < 0) throw new Error('Závazek nenalezen.');
@@ -181,7 +209,7 @@ function platbyKZaplaceni_(ss, proKlienta) {
   }
   zavazkyVse_(ss).filter(z => z.splatnost && z.castka > 0).forEach(z => vysledek.push({
     id: z.id, typ: 'zavazek', prijemce: z.prijemce, castka: z.castka, mena: 'CZK', splatnost: z.splatnost, vs: z.vs, ss: z.ss, ks: z.ks,
-    ucet: z.ucet, cislo: '', popis: z.zprava, pdp: null, opakovani: z.opakovani }));
+    ucet: z.ucet, cislo: '', popis: [z.zprava, z.obdobi].filter(Boolean).join(' '), pdp: null, opakovani: z.opakovani }));
   return vysledek.sort((a, b) => (a.splatnost || '9999').localeCompare(b.splatnost || '9999') || a.id.localeCompare(b.id));
 }
 
