@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#13253d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Správa LUX">
-  <link rel="apple-touch-icon" href="ikona-180.png">
-  <link rel="icon" href="favicon.png">
+  <meta name="apple-mobile-web-app-title" content="LUX ADMIN">
+  <link rel="apple-touch-icon" href="ikona-admin-180.png">
+  <link rel="icon" href="ikona-admin-192.png">
   <link rel="stylesheet" href="styl.css">
-  <title>Správa LUX</title>
+  <title>LUX ADMIN</title>
 <style>
   .blok { border: 1px solid #e3e6ea; background: #fff; border-radius: 12px; padding: 4px 16px 14px; margin: 14px 0; box-shadow: 0 1px 2px rgba(19,37,61,.04); }
   .blok > h2 { margin-top: 12px; }
@@ -60,11 +60,11 @@
 
   <!-- První přihlášení (jednou při instalaci) -->
   <div id="prihlaseni" hidden>
-    <h1>Správa dokladů – první spuštění</h1>
+    <h1>LUX ADMIN – první spuštění</h1>
     <p class="kdo">Vyplňuje se jen jednou při instalaci.</p>
     <label>Adresa webové aplikace (končí /exec)</label>
     <input type="url" id="exec" placeholder="https://script.google.com/macros/s/…/exec">
-    <label style="display:block;margin-top:10px">Kód pro správu (z Apps Script, funkce nastavit)</label>
+    <label style="display:block;margin-top:10px">Kód pro LUX ADMIN (z Apps Script, funkce nastavit)</label>
     <input type="text" id="kod" inputmode="numeric" placeholder="např. 123456">
     <button class="tlacitko hlavni" id="prihlasit">Přihlásit</button>
   </div>
@@ -72,7 +72,7 @@
   <!-- Správa -->
   <div id="sprava" hidden>
     <button class="ozubene" id="ozubene" title="Nastavení"><span>⚙️</span> Nastavení</button>
-    <h1>Správa dokladů</h1>
+    <h1>LUX ADMIN</h1>
     <div class="zalozky">
       <button data-zalozka="odesilatele" class="aktivni">Organizace</button>
       <button data-zalozka="doklady">Doklady</button>
@@ -112,7 +112,7 @@
       </section>
       <section class="blok osoba">
       <h2>Zpracování dokladů – Dalibor</h2>
-      <p class="rada" style="margin-top:0">Aplikace <b>Doklady účetní</b>: kontrola a oprava dokladů, schvalování, vracení, platby, export do POHODY. E-maily odesílatelům podepisuje Dalibor.</p>
+      <p class="rada" style="margin-top:0">Aplikace <b>LUX Účetní</b>: kontrola a oprava dokladů, schvalování, vracení, platby, export do POHODY. E-maily odesílatelům podepisuje Dalibor.</p>
       <button class="tlacitko zlate" id="ucetniPoslat">📤 Připravit odkaz pro Dalibora</button>
       <button class="tlacitko vedlejsi male" id="ucetniKopirovat">Kopírovat odkaz</button>
       <button class="tlacitko vedlejsi male" id="ucetniNovy">Nový odkaz (starý přestane fungovat)</button>
@@ -129,11 +129,11 @@
       <button class="tlacitko vedlejsi male" id="klientNovy">Nový odkaz (starý přestane fungovat)</button>
       </section>
       <section class="blok osoba">
-      <h2>Aplikace LUX – Kolja</h2>
+      <h2>Aplikace LUX BIG BOSS – Kolja</h2>
       <p class="rada" style="margin-top:0">Jedna aplikace pro Kolju (telefon i počítač) s dlaždicemi <b>Poslat doklad</b>, <b>Zaplatit</b> a <b>Zakázky a lidé</b>. Odkaz přijde na e-mail Kolji výše; „Nový odkaz“ u plateb zneplatní i tento. Staré odkazy na K zaplacení a Zakázky (i týdenní e-mail s platbami) teď otevřou tuto aplikaci.</p>
-      <button class="tlacitko zlate" id="luxPoslat">📤 Poslat Koljovi odkaz na aplikaci LUX</button>
+      <button class="tlacitko zlate" id="luxPoslat">📤 Poslat Koljovi odkaz na aplikaci LUX BIG BOSS</button>
       <button class="tlacitko vedlejsi male" id="luxKopirovat">Kopírovat odkaz</button>
-      <a class="tlacitko vedlejsi male" id="luxOtevrit" target="_blank" rel="noopener">Otevřít aplikaci LUX</a>
+      <a class="tlacitko vedlejsi male" id="luxOtevrit" target="_blank" rel="noopener">Otevřít aplikaci LUX BIG BOSS</a>
       <button class="tlacitko vedlejsi male" id="zakazkyPoslat" hidden></button><button id="zakazkyKopirovat" hidden></button><a id="zakazkyOtevrit" hidden></a>
       </section>
       <section class="blok">
@@ -171,9 +171,9 @@
 <script>
 'use strict';
 const p = parametry('lux-sprava');
-// Verze souborů .gs, se kterými tato Správa počítá (mění se s každou úpravou .gs).
-// Když na serveru běží starší soubor, Správa nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-21 11:30', prijem: '2026-12-21 11:30', zpracovani: '2026-12-21 23:05', platby: '2026-12-20 15:30', zakazky: '2026-12-21 22:15' };
+// Verze souborů .gs, se kterými tento LUX ADMIN počítá (mění se s každou úpravou .gs).
+// Když na serveru běží starší soubor, LUX ADMIN nahoře upozorní, co vložit.
+const SERVER_VERZE = { sprava: '2026-12-24 11:28', prijem: '2026-12-21 11:30', zpracovani: '2026-12-21 23:05', platby: '2026-12-20 15:30', zakazky: '2026-12-24 11:28' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -270,7 +270,7 @@ if (!p.s || !p.a) {
   $('ulozitMax').onclick = async ev => { if (await volej('sprava_max', { mb: $('maxMb').value }, ev.target)) toast('Uloženo'); };
   $('ucetniPoslat').onclick = async () => {
     if (!data || !data.ucetni) return;
-    const text = 'Ahoj, tady je odkaz na aplikaci Doklady účetní (kontrola a zpracování dokladů). Otevři ho v počítači i v telefonu a nainstaluj si ho jako aplikaci: ' + data.ucetni;
+    const text = 'Ahoj, tady je odkaz na aplikaci LUX Účetní (kontrola a zpracování dokladů). Otevři ho v počítači i v telefonu a nainstaluj si ho jako aplikaci: ' + data.ucetni;
     await posli(text, 'Přehled dokladů', '');
   };
   $('ucetniKopirovat').onclick = ev => data && kopiruj(data.ucetni, ev.target);

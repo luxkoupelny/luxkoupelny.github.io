@@ -1,18 +1,18 @@
-// VERZE 2026-12-21 22:15 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZAKAZKY = '2026-12-21 22:15';
+// VERZE 2026-12-24 11:28 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZAKAZKY = '2026-12-24 11:28';
 /**
  * LUX Koupelny – Zakazky.gs
  * ----------------------------------------------------------------------------
  * Zakázky (pojmenované podle lokality) a kdo na nich pracuje.
  *
  *  - Kolja si je spravuje sám na stránce zakazky.html (počítač), odkaz s tokenem KLIENT_TOKEN
- *    (stejný jako stránka K zaplacení; „Nový odkaz“ ve Správě zneplatní oba).
- *  - Odesílatel v aplikaci Doklady LUX vidí jen zakázky, ke kterým ho Kolja přiřadil
+ *    (stejný jako stránka K zaplacení; „Nový odkaz“ v LUX ADMIN zneplatní oba).
+ *  - Odesílatel v aplikaci LUX Doklady vidí jen zakázky, ke kterým ho Kolja přiřadil
  *    (kdo má „Všechny zakázky“, vidí všechny aktivní – náčelník).
- *  - Ke každému dokladu se uloží ID zakázky (list Příjem, sloupec Zakázka); Doklady účetní ji ukazují a filtrují.
+ *  - Ke každému dokladu se uloží ID zakázky (list Příjem, sloupec Zakázka); LUX Účetní ji ukazuje a filtruje.
  *
  * List „Zakázky“: ID | Název | Aktivní | Kdo na ní pracuje („kód organizace|Jméno Příjmení“, oddělené novým řádkem) | Založeno
- * Kolja tu i přidává a odebírá odesílatele (jméno + e-mail → odkaz s návodem e-mailem, stejný jako z Doklady účetní).
+ * Kolja tu i přidává a odebírá odesílatele (jméno + e-mail → odkaz s návodem e-mailem, stejný jako z LUX Účetní).
  * Vlastnost ZAKAZKY_VSE: JSON seznam osob („kód|jméno“), které vidí všechny zakázky.
  */
 
@@ -48,7 +48,7 @@ function zakazkyVse_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ZAKAZKY_VSE') || '[]'); } catch (e) { return []; }
 }
 
-/** Názvy zakázek podle ID (i ukončených) – pro Doklady účetní a přehledy. */
+/** Názvy zakázek podle ID (i ukončených) – pro LUX Účetní a přehledy. */
 function nazvyZakazek_(ss) {
   const m = {};
   try { nactiZakazky_(ss).forEach(z => { m[z.id] = z.nazev; }); } catch (e) { /* bez listu nic */ }
@@ -204,7 +204,7 @@ function prehledZakazek_(ss) {
 }
 
 // ============================================================================
-// APLIKACE LUX PRO KOLJU (lux.html): rozcestník Poslat doklad / Zaplatit / Zakázky a lidé
+// APLIKACE LUX BIG BOSS PRO KOLJU (lux.html): rozcestník Poslat doklad / Zaplatit / Zakázky a lidé
 // ============================================================================
 /** Stav pro dlaždice a Koljův odkaz na odesílání (organizace + jméno). */
 function rozcestnik_(ss) {
@@ -239,7 +239,7 @@ function odkazZakazek_() {
   const o = typeof odkazKlienta_ === 'function' ? odkazKlienta_() : '';   // Platby.gs (token KLIENT_TOKEN)
   return o ? o.replace('platby.html?', 'zakazky.html?') : '';
 }
-/** Odkaz na Koljovu aplikaci LUX (rozcestník). */
+/** Odkaz na Koljovu aplikaci LUX BIG BOSS (rozcestník). */
 function odkazRozcestniku_() {
   const o = typeof odkazKlienta_ === 'function' ? odkazKlienta_() : '';
   return o ? o.replace('platby.html?', 'lux.html?') : '';
@@ -250,24 +250,24 @@ function spravaZakazky_(p) {
   if (!email) throw new Error('Nejdřív uložte e-mail Kolji (Nastavení → Platby k úhradě – Kolja).');
   if (p.akce === 'sprava_zakazky_rozcestnik') {
     const odkaz = odkazRozcestniku_();
-    if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do Správy.');
+    if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do LUX ADMIN.');
     const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:600px">' +
-      '<p>Ahoj Koljo,</p><p>všechno máš teď v jedné aplikaci <b>LUX</b>: <b>Poslat doklad</b>, <b>Zaplatit</b> (platby s QR kódem) a <b>Zakázky a lidé</b>.</p>' +
-      '<p><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít aplikaci LUX</a></p>' +
+      '<p>Ahoj Koljo,</p><p>všechno máš teď v jedné aplikaci <b>LUX BIG BOSS</b>: <b>Poslat doklad</b>, <b>Zaplatit</b> (platby s QR kódem) a <b>Zakázky a lidé</b>.</p>' +
+      '<p><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít aplikaci LUX BIG BOSS</a></p>' +
       '<p><b>Ikona na plochu iPhonu:</b> otevři odkaz v Safari → tlačítko Sdílet (čtvereček se šipkou) → <b>Přidat na plochu</b>.<br>' +
       '<b>Na počítači:</b> v Chrome nebo Edge klikni vpravo v adresním řádku na ikonu <b>Instalovat</b>.</p>' +
       '<p>Dosavadní ikony můžeš smazat, ale nemusíš – fungují dál.</p>' +
       '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>Víťa</p></div>';
-    MailApp.sendEmail({ to: email, subject: 'Aplikace LUX – vše na jednom místě', htmlBody: html,
-      body: 'Ahoj Koljo,\nvšechno máš teď v jedné aplikaci LUX: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.\n\nDíky\nVíťa', name: 'LUX Koupelny' });
-    return { hlaska: 'Odkaz na aplikaci LUX odeslán na ' + email + '.' };
+    MailApp.sendEmail({ to: email, subject: 'Aplikace LUX BIG BOSS – vše na jednom místě', htmlBody: html,
+      body: 'Ahoj Koljo,\nvšechno máš teď v jedné aplikaci LUX BIG BOSS: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.\n\nDíky\nVíťa', name: 'LUX Koupelny' });
+    return { hlaska: 'Odkaz na aplikaci LUX BIG BOSS odeslán na ' + email + '.' };
   }
   if (p.akce !== 'sprava_zakazky_odkaz') throw new Error('Neznámá akce.');
   const odkaz = odkazZakazek_();
-  if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do Správy.');
+  if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do LUX ADMIN.');
   const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:600px">' +
     '<p>Ahoj Koljo,</p><p>tady je odkaz na stránku <b>Zakázky</b>. Založíš si v ní zakázky (pojmenuj je podle lokality) a zaškrtneš, kdo na které pracuje. ' +
-    'Každý odesílatel pak v aplikaci Doklady LUX uvidí jen svoje zakázky a u každého dokladu vybere, ke které patří. Ty vidíš všechny.</p>' +
+    'Každý odesílatel pak v aplikaci LUX Doklady uvidí jen svoje zakázky a u každého dokladu vybere, ke které patří. Ty vidíš všechny.</p>' +
     '<p><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít Zakázky</a></p>' +
     '<p><b>Nejlépe v počítači</b> (Chrome nebo Edge). Ikonou <b>Instalovat</b> vpravo v adresním řádku si ji uložíš jako aplikaci.</p>' +
     '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>Víťa</p></div>';

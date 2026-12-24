@@ -130,16 +130,16 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ 
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 
-/* Aplikace LUX pro Kolju (lux.html): na stránkách Poslat doklad, Zaplatit a Zakázky a lidé odkaz „← LUX“ zpět na dlaždice */
+/* Aplikace LUX BIG BOSS pro Kolju (lux.html): na stránkách Poslat doklad, Zaplatit a Zakázky a lidé odkaz „← Zpět“ zpět na dlaždice */
 (() => {
-  if (!/\/(index|platby|zakazky)\.html$/.test(location.pathname)) return;
+  if (!/\/(index|lux-doklad|lux-platby|lux-zakazky)\.html$/.test(location.pathname)) return;
   let zpet = '';
   try { zpet = localStorage.getItem('lux-rozcestnik') || ''; } catch (e) { return; }
   if (!zpet) return;
   const vloz = () => {
     const k = document.querySelector('.karta');
     if (!k || k.querySelector('.zpet')) return;
-    const a = document.createElement('a'); a.className = 'zpet'; a.href = zpet; a.textContent = '← LUX';
+    const a = document.createElement('a'); a.className = 'zpet'; a.href = zpet; a.textContent = '← Zpět';
     k.prepend(a);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vloz); else vloz();

@@ -2,17 +2,17 @@
 <html lang="cs">
 <head>
   <meta charset="utf-8">
-  <script>/* Aplikace pro odesílání má rozsah jen index.html (ať jdou Správa a Doklady účetní instalovat zvlášť) → adresa „/“ přesměruje sem */
+  <script>/* Aplikace pro odesílání má rozsah jen index.html (ať jdou LUX ADMIN a LUX Účetní instalovat zvlášť) → adresa „/“ přesměruje sem */
   if (/\/$/.test(location.pathname)) location.replace('index.html' + location.search + location.hash);</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#13253d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Poslat doklad">
-  <link rel="apple-touch-icon" href="ikona-180.png">
-  <link rel="icon" href="favicon.png">
+  <meta name="apple-mobile-web-app-title" content="LUX Doklady">
+  <link rel="apple-touch-icon" href="ikona-odesilatel-180.png">
+  <link rel="icon" href="ikona-odesilatel-192.png">
   <link rel="stylesheet" href="styl.css">
-  <title>Poslat doklad – LUX Koupelny</title>
+  <title>LUX Doklady</title>
 </head>
 <body class="f-doklad">
 <div class="karta">
@@ -156,7 +156,7 @@ if (!p.s || !p.k) {
     localStorage.setItem('lux-info', JSON.stringify({ k: p.k, jmeno: d.jmeno, maxMb: d.maxMb, osoby, zakazky }));
   }).catch(e => { if (e.trvala) zprava('chyba', e.message); });
 
-  const odkaz = location.origin + location.pathname + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&k=' + p.k +
+  const odkaz = new URL('index.html', location.href).href + '?s=' + p.s + (p.d ? '&d=' + p.d : '') + '&k=' + p.k +
     (jmenoZOdkazu ? '&j=' + encodeURIComponent(jmenoZOdkazu) : '');
   if (!location.search && history.replaceState) history.replaceState(null, '', odkaz);   // iPhone uloží na plochu adresu i s kódem
   pripojManifest('manifest.webmanifest', odkaz);
@@ -315,7 +315,7 @@ function upozorneniWifi() {
   navigator.serviceWorker.ready.then(reg => {
     if (n && document.hidden) {
       reg.showNotification('Poslat doklad: ' + n + ' ' + (n === 1 ? 'doklad čeká' : n < 5 ? 'doklady čekají' : 'dokladů čeká') + ' na Wi-Fi', {
-        body: 'Až budete na Wi-Fi, klepněte sem a doklady se odešlou.', tag: 'lux-wifi', icon: 'ikona-192.png',
+        body: 'Až budete na Wi-Fi, klepněte sem a doklady se odešlou.', tag: 'lux-wifi', icon: 'ikona-odesilatel-192.png',
         requireInteraction: true, silent: true, data: { url: location.href } });
     } else reg.getNotifications({ tag: 'lux-wifi' }).then(l => l.forEach(x => x.close()));
   }).catch(() => {});

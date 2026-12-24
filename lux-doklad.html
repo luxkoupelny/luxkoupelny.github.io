@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <title>LUX BIG BOSS</title>
+</head>
+<body>
+<script>
+/* Poslat doklad uvnitř aplikace LUX BIG BOSS. Obsah je stejný jako index.html (načte se odtud, nic se neudržuje dvakrát);
+ * vlastní adresa je potřeba, protože LUX BIG BOSS má rozsah jen „lux…“, aby šly LUX ADMIN a LUX Účetní instalovat zvlášť. */
+fetch('index.html').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(t => { document.open(); document.write(t); document.close(); })
+  .catch(() => location.replace('index.html' + location.search));
+</script>
+</body>
+</html>
