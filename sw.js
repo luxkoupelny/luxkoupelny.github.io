@@ -1,8 +1,8 @@
 /* LUX Koupelny (kopie LENKA) – rychlé spuštění a práce bez signálu.
  * Všechno (stránky i skripty) se bere čerstvé ze sítě, z paměti jen bez signálu –
  * jinak by nová stránka mohla dostat starý skript. Ochrana proti HTTP cache GitHubu (cache: 'no-cache'). */
-const CACHE = 'lux-v18';
-const SOUBORY = ['./', 'index.html', 'sprava.html', 'ucetni.html', 'platby.html', 'zakazky.html', 'lux.html', 'styl.css', 'spolecne.js', 'ucty.js', 'qrcode.js', 'logo.png', 'ikona-192.png', 'ikona-512.png', 'ikona-180.png', 'ikona-doklady-192.png', 'ikona-platby-192.png'];
+const CACHE = 'lux-v19';
+const SOUBORY = ['./', 'index.html', 'sprava.html', 'ucetni.html', 'platby.html', 'zakazky.html', 'lux.html', 'lux-doklad.html', 'lux-platby.html', 'lux-zakazky.html', 'styl.css', 'spolecne.js', 'ucty.js', 'qrcode.js', 'logo.png', 'ikona-192.png', 'ikona-512.png', 'ikona-180.png', 'ikona-admin-192.png', 'ikona-ucetni-192.png', 'ikona-bigboss-192.png', 'ikona-odesilatel-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
     .then(c => c.addAll(SOUBORY.map(u => new Request(u, { cache: 'reload' }))))

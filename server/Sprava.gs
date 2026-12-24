@@ -1,15 +1,15 @@
-// VERZE 2026-12-21 11:30 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-21 11:30';
+// VERZE 2026-12-24 11:28 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-24 11:28';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
- * Prvotní nastavení a API pro aplikaci „LENKA Správa“ (účetní).
+ * Prvotní nastavení a API pro aplikaci „LUX ADMIN“.
  * Účetní pracuje jen v aplikaci na ploše, tabulku ani editor nepotřebuje.
  * Tabulka slouží jako úložiště dat (listy Odesílatelé a Příjem).
  * Přehled všech souborů: 00 SOUBORY LENKA.md
  */
 
-// Adresa aplikací na GitHub Pages (index.html = Odesílání, sprava.html = Správa)
+// Adresa aplikací na GitHub Pages (index.html = Odesílání, sprava.html = LUX ADMIN)
 const ADRESA_APLIKACE = 'https://luxkoupelny.github.io/';
 
 const VYCHOZI = {
@@ -64,7 +64,7 @@ function nastavit() {
   }
   if (novaInstalace && od.getLastRow() > 1) od.getRange(2, OD.SLOZKA, od.getLastRow() - 1, 1).clearContent();
 
-  // Jednorázový kód pro první přihlášení do aplikace Správa
+  // Jednorázový kód pro první přihlášení do aplikace LUX ADMIN
   const kod = String(Math.floor(100000 + Math.random() * 900000));
   props.setProperty('KOD_SPRAVY', kod);
 
@@ -77,7 +77,7 @@ function nastavit() {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
 
   Logger.log('Hotovo. Složka pro doklady: ' + koren.getUrl());
-  Logger.log('KÓD PRO SPRÁVU: ' + kod + '   (zadá se jednou v ' + ADRESA_APLIKACE + 'sprava.html)');
+  Logger.log('KÓD PRO LUX ADMIN: ' + kod + '   (zadá se jednou v ' + ADRESA_APLIKACE + 'sprava.html)');
 }
 
 // ============================================================================
@@ -106,7 +106,7 @@ function resetVse() {
 /**
  * Vynulování pro ostrý provoz: doklady (soubory na Disku do koše) a listy Příjem, Doklady, Položky, Měsíce, Oznámení.
  * vcetneOrganizaci = smaže i organizace a odesílatele (jejich odkazy přestanou fungovat) a zkratky.
- * Zůstane vždy: klíč Gemini, odkaz účetní, odkaz Správy, složka pro doklady, max. velikost.
+ * Zůstane vždy: klíč Gemini, odkaz účetní, odkaz LUX ADMIN, složka pro doklady, max. velikost.
  */
 function vynulujData_(vcetneOrganizaci) {
   const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
@@ -149,7 +149,7 @@ function vynulujData_(vcetneOrganizaci) {
  */
 function rozhoditUkazku() {
   const pocet = rozhoditDokladyUkazka_(listOdesilatelu_());
-  Logger.log('Hotovo. Rozděleno dokladů: ' + pocet + '. V aplikaci Doklady účetní dejte ↻ Obnovit.');
+  Logger.log('Hotovo. Rozděleno dokladů: ' + pocet + '. V aplikaci LUX Účetní dejte ↻ Obnovit.');
 }
 
 /**
@@ -217,7 +217,7 @@ function apiSprava_(p) {
   }
 
   const admin = props.getProperty('ADMIN_TOKEN');
-  if (!admin || p.a !== admin) throw new Error('Přístup odepřen. Odkaz na Správu je neplatný.');
+  if (!admin || p.a !== admin) throw new Error('Přístup odepřen. Odkaz na LUX ADMIN je neplatný.');
   const sh = listOdesilatelu_();
 
   if (String(p.akce).indexOf('sprava_klient_') === 0) return Object.assign(prehled_(sh), spravaKlient_(p));   // Platby.gs
@@ -618,7 +618,7 @@ function organizaceProUcetni_(sh) {
 }
 
 /** E-mail odesílateli: osobní odkaz (jméno už předvyplněné) a návod, jak doklady posílat. Zapíše se do listu Oznámení. */
-/** Podpis e-mailů: PODPIS_DOKLADY (zpracování dokladů, výchozí Dalibor), PODPIS_PLATBY (platby, výchozí Víťa). Nastavuje se ve Správě → Nastavení → Platby pro klienta. */
+/** Podpis e-mailů: PODPIS_DOKLADY (zpracování dokladů, výchozí Dalibor), PODPIS_PLATBY (platby, výchozí Víťa). Nastavuje se v LUX ADMIN → Nastavení → Platby pro klienta. */
 function podpis_(klic, vychozi) {
   return PropertiesService.getScriptProperties().getProperty(klic) || vychozi;
 }
@@ -634,11 +634,11 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
   const html = '<div style="font-family:Arial,sans-serif;color:#13253d;font-size:15px;line-height:1.5;max-width:600px">' +
     '<p>Ahoj,</p>' +
     '<p>přidal jsem Tě jako odesílatele dokladů za <b>' + e(org) + '</b>. Účtenky, faktury a smlouvy mi budeš posílat z telefonu: vyfotíš a odešleš.</p>' +
-    '<p style="margin:22px 0"><a href="' + e(odkaz) + '" style="background:#ba9344;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:bold;display:inline-block">📲 Otevřít a nainstalovat aplikaci Doklady LUX</a></p>' +
+    '<p style="margin:22px 0"><a href="' + e(odkaz) + '" style="background:#ba9344;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:bold;display:inline-block">📲 Otevřít a nainstalovat aplikaci LUX Doklady</a></p>' +
     '<h3 style="margin:20px 0 6px">Poprvé (jen jednou)</h3><ol style="padding-left:20px;margin:0">' +
       li('Otevři tento e-mail <b>v telefonu</b> a klepni na tlačítko výše.') +
       li('Kdyby se stránka otevřela uvnitř jiné aplikace (Gmail, Seznam…), stránka sama poradí, jak ji otevřít v <b>Chrome</b> (Android) nebo <b>Safari</b> (iPhone).') +
-      li('Na stránce rozklikni <b>📲 Přidat na plochu telefonu</b> a postupuj podle návodu. Potom aplikaci otevírej z ikony <b>LUX</b> na ploše.') +
+      li('Na stránce rozklikni <b>📲 Přidat na plochu telefonu</b> a postupuj podle návodu. Potom aplikaci otevírej z ikony <b>LUX Doklady</b> na ploše.') +
       li('Tvoje jméno <b>' + e(jmeno) + '</b> je už vyplněné.') + '</ol>' +
     '<h3 style="margin:20px 0 6px">Aby šel doklad přečíst</h3><ul style="padding-left:20px;margin:0">' +
       li('Celý doklad v záběru, všechny 4 rohy, rovně shora, dobré světlo bez stínu a odlesku.') +
@@ -654,7 +654,7 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
       'Na telefonu s Androidem můžeš dole v aplikaci zapnout <b>📶 Odesílat jen přes Wi-Fi</b>: doklady pak počkají a odešlou se, až budeš na Wi-Fi a aplikaci otevřeš. Telefon Ti to připomene v liště oznámení (povol aplikaci oznámení, až se zeptá).</p>' +
     '<p style="margin-top:22px">Odkaz je jen pro Tebe, dál ho prosím neposílej. Kolega nebo kolegyně dostane vlastní.</p>' +
     '<p>Díky<br>' + e(podpis_('PODPIS_DOKLADY', 'Dalibor')) + '</p>' +
-    '<p style="color:#666;font-size:12px;margin-top:26px">Zpráva je odeslána automaticky z aplikace Doklady LUX. S dotazy napiš na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
+    '<p style="color:#666;font-size:12px;margin-top:26px">Zpráva je odeslána automaticky z aplikace LUX Doklady. S dotazy napiš na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
   const text = 'Ahoj,\n\npřidal jsem Tě jako odesílatele dokladů za ' + org + '.\n\nOtevři v telefonu tento odkaz: ' + odkaz +
     '\n\nNa stránce rozklikni „Přidat na plochu telefonu“ a postupuj podle návodu. Tvoje jméno ' + jmeno + ' je už vyplněné.' +
     '\nDoklad: Vyfotit nový doklad → Odeslat a ukončit. Každý doklad zvlášť. Fotka má 2–5 MB, s malým datovým limitem posílej na Wi-Fi.\n\nDíky\n' + podpis_('PODPIS_DOKLADY', 'Dalibor');
@@ -664,7 +664,7 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
 
 // ============================================================================
 // UPOZORNĚNÍ NA NOVÉ DOKLADY (e-mail účetní: hned po přijetí, nebo jednou denně ráno)
-// Nastavuje účetní v aplikaci Doklady účetní → ⚙️ Nastavení. Ručně vložené soubory na Disk se nehlásí.
+// Nastavuje účetní v aplikaci LUX Účetní → ⚙️ Nastavení. Ručně vložené soubory na Disk se nehlásí.
 // ============================================================================
 const UPOZ_REZIMY = { vypnuto: 'vypnuto', hned: 'hned po přijetí (do 10 minut, víc dokladů v jednom e-mailu)', denne: 'jednou denně v 7:00' };
 
@@ -674,7 +674,7 @@ function upozorneni_() {
     naposledy: pp.getProperty('UPOZ_NAPOSLEDY') || '' };
 }
 
-/** Uloží nastavení z aplikace Doklady účetní, přenastaví časovač a při změně pošle potvrzovací e-mail (ověří, že e-maily chodí). */
+/** Uloží nastavení z aplikace LUX Účetní, přenastaví časovač a při změně pošle potvrzovací e-mail (ověří, že e-maily chodí). */
 function nastavUpozorneni_(p) {
   const rezim = UPOZ_REZIMY[p.rezim] ? p.rezim : 'vypnuto';
   const email = emaily_(p.email);
@@ -686,9 +686,9 @@ function nastavUpozorneni_(p) {
     // Nejdřív e-mail: když neodejde, nastavení se neuloží
     const html = '<div style="font-family:Arial,sans-serif;color:#13253d;font-size:15px;line-height:1.5;max-width:600px"><p>Dobrý den,</p>' +
       '<p>upozornění na nové doklady je zapnuté: <b>' + UPOZ_REZIMY[rezim] + '</b>. Tento e-mail jen ověřuje, že zprávy na tuto adresu chodí.</p>' +
-      '<p style="color:#666;font-size:12px;margin-top:26px">Vypnout nebo změnit to můžete v aplikaci Doklady účetní pod ⚙️ Nastavení.</p></div>';
+      '<p style="color:#666;font-size:12px;margin-top:26px">Vypnout nebo změnit to můžete v aplikaci LUX Účetní pod ⚙️ Nastavení.</p></div>';
     MailApp.sendEmail({ to: email, subject: 'Upozornění na nové doklady je zapnuté', htmlBody: html,
-      body: 'Upozornění na nové doklady je zapnuté: ' + UPOZ_REZIMY[rezim] + '.\nVypnout nebo změnit to můžete v aplikaci Doklady účetní pod Nastavení.', name: 'LUX Koupelny' });
+      body: 'Upozornění na nové doklady je zapnuté: ' + UPOZ_REZIMY[rezim] + '.\nVypnout nebo změnit to můžete v aplikaci LUX Účetní pod Nastavení.', name: 'LUX Koupelny' });
   }
   pp.setProperty('UPOZ_REZIM', rezim);
   if (email) pp.setProperty('UPOZ_EMAIL', email);
@@ -743,11 +743,11 @@ function upozornitNaDoklady() {
         nove.map(r => '<tr><td ' + td + '>' + cas(r[PR.CAS - 1]) + '</td><td ' + td + '>' + e(r[PR.DOKLAD - 1]) + (Number(r[PR.STRAN - 1]) > 1 ? ' <small style="color:#666">(' + r[PR.STRAN - 1] + ' str.)</small>' : '') +
           '</td><td ' + td + '><b>' + e(r[PR.KDO - 1]) + '</b>' + (r[PR.POSILA - 1] ? '<br><small style="color:#666">' + e(r[PR.POSILA - 1]) + '</small>' : '') +
           '</td><td ' + td + '>' + e(String(r[PR.POZN - 1] || '').slice(0, 200)) + '</td></tr>').join('') + '</table>' +
-        (odkaz ? '<p style="margin:24px 0"><a href="' + e(odkaz) + '" style="background:#ba9344;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">💻 Otevřít aplikaci Doklady účetní</a></p>' : '') +
-        '<p style="color:#666;font-size:12px;margin-top:26px">Upozornění ' + UPOZ_REZIMY[rezim] + '. Vypnout nebo změnit ho můžete v aplikaci Doklady účetní pod ⚙️ Nastavení.</p></div>';
+        (odkaz ? '<p style="margin:24px 0"><a href="' + e(odkaz) + '" style="background:#ba9344;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">💻 Otevřít aplikaci LUX Účetní</a></p>' : '') +
+        '<p style="color:#666;font-size:12px;margin-top:26px">Upozornění ' + UPOZ_REZIMY[rezim] + '. Vypnout nebo změnit ho můžete v aplikaci LUX Účetní pod ⚙️ Nastavení.</p></div>';
       const text = 'Dobrý den,\n\nnové doklady (' + nove.length + '):\n' +
         nove.map(r => cas(r[PR.CAS - 1]) + '  ' + r[PR.DOKLAD - 1] + '  ' + r[PR.KDO - 1] + (r[PR.POSILA - 1] ? ' (' + r[PR.POSILA - 1] + ')' : '') + (r[PR.POZN - 1] ? ' – ' + String(r[PR.POZN - 1]).slice(0, 200) : '')).join('\n') +
-        (odkaz ? '\n\nAplikace Doklady účetní: ' + odkaz : '');
+        (odkaz ? '\n\nAplikace LUX Účetní: ' + odkaz : '');
       const predmet = (nove.length === 1 ? 'Nový doklad' : 'Nové doklady (' + nove.length + ')') + ' – ' + (org.length > 2 ? org.slice(0, 2).join(', ') + ' a další' : org.join(', '));
       MailApp.sendEmail({ to: email, subject: predmet.slice(0, 200), htmlBody: html, body: text, name: 'LUX Koupelny' });
       pp.setProperty('UPOZ_NAPOSLEDY', Utilities.formatDate(new Date(), tz, 'd.M.yyyy H:mm'));
@@ -782,7 +782,7 @@ function doplnRadek_(sh, radek) {
     kod = tokenZOdkazu_(sh.getRange(radek, OD.ODKAZ).getValue()) || novyKod_();
     sh.getRange(radek, OD.KOD).setValue(kod);
   }
-  sh.getRange(radek, OD.ODKAZ).setValue(odkazOdesilatele_(kod) || 'Odkaz vznikne po přihlášení do Správy');
+  sh.getRange(radek, OD.ODKAZ).setValue(odkazOdesilatele_(kod) || 'Odkaz vznikne po přihlášení do LUX ADMIN');
   if (!sh.getRange(radek, OD.SLOZKA).getValue()) {
     const koren = korenovaSlozka_();
     const nazev = jmeno.replace(/[\/\\]/g, '-');
@@ -828,7 +828,7 @@ function adresaAplikace_() {
 
 function korenovaSlozka_() {
   try { return DriveApp.getFolderById(prop_('ROOT_FOLDER_ID')); } catch (e) {
-    throw new Error('Složka pro doklady není dostupná. Zvolte ji ve Správě (Nastavení → Složka).');
+    throw new Error('Složka pro doklady není dostupná. Zvolte ji v LUX ADMIN (Nastavení → Složka).');
   }
 }
 
@@ -879,7 +879,7 @@ function hlavickaOdesilatelu_(sh) {
 }
 
 // Odesílatelé (lidé) uvnitř organizace: sloupec Osoby = „Jméno Příjmení <e-mail>; …“.
-// Přidávají se sami na odkazu organizace nebo ve Správě. Sloupec E-mail(y) = jejich e-maily (pro oznámení).
+// Přidávají se sami na odkazu organizace nebo v LUX ADMIN. Sloupec E-mail(y) = jejich e-maily (pro oznámení).
 function nactiOsobyZTextu_(t) {
   return String(t || '').split(';').map(x => x.trim()).filter(Boolean).map(x => {
     const m = /^(.*?)\s*<([^>]*)>$/.exec(x);
