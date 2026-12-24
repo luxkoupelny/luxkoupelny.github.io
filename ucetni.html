@@ -117,6 +117,8 @@
     .uprava { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; background: #f6f8fa; padding: 8px; border-radius: 8px; }
     .uprava label { font-size: .75rem; color: var(--seda); }
     .uprava .cela { grid-column: 1 / -1; }
+    .uprava label.prepinac { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
+    .uprava label.prepinac input { width: auto; flex: none; margin: 0; }
     .uprava .dphRadek { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .uprava .dphSoucet { grid-column: 1 / -1; font-size: .8rem; color: var(--seda); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
     .uprava .dphSoucet button, .uprava .odebrat { font: inherit; font-size: .8rem; background: none; border: 0; color: var(--modra); text-decoration: underline; cursor: pointer; padding: 4px 0; }
@@ -391,7 +393,7 @@ function ocisti(d) {
     const c = t.filter(u => !/^Cizí měna \((kč|kc|kč\.|czk)\)$/i.test(u.trim()));
     if (c.length === t.length) return;
     z.upozorneni = c.join('; ');
-    if (z.zavaznost === 1 && !c.some(u => u.indexOf('AI:') !== 0)) z.zavaznost = 0;
+    if (z.zavaznost === 1 && !c.some(u => !/^(AI:|Zaokrouhlení )/.test(u))) z.zavaznost = 0;
   });
   return d;
 }
@@ -714,8 +716,12 @@ function rozpisDoFormulare(f, z) {
     if (!h.length || h.some(r => Number.isNaN(r.zaklad) || Number.isNaN(r.dan))) { text.textContent = h.length ? 'Zadejte čísla.' : 'Bez rozpisu DPH'; return; }
     const soucet = r2(h.reduce((a, r) => a + (r.zaklad || 0) + (r.dan || 0), 0));
     const rozdil = c === null || Number.isNaN(c) ? null : r2(Math.abs(c - soucet));
-    text.textContent = 'Základ + DPH = ' + kc(soucet) + (rozdil === null ? '' : ' · rozdíl ' + kc(rozdil) + (rozdil > 0 && rozdil <= 0.5 ? ' (zaokrouhlení)' : ''));
-    if (rozdil > 0.5) text.style.color = '#b3261e';
+    const mez = Number.isInteger(c) ? 0.99 : 0.03;   // částka v celých Kč může být zaokrouhlená
+    text.textContent = 'Základ + DPH = ' + kc(soucet) + (rozdil === null ? '' : ' · rozdíl ' + kc(rozdil) + (rozdil > 0 && rozdil <= mez ? ' (zaokrouhlení)' : ''));
+    // Stejná pravidla jako na serveru: DPH × základ × sazba nejvýš 0,03 Kč
+    const spatne = h.filter(r => r.sazba && r.zaklad !== null && r.dan !== null && Math.abs(r.dan - r2(r.zaklad * r.sazba / 100)) > 0.031);
+    spatne.forEach(r => { text.textContent += ' · DPH ' + r.sazba + ' % má být ' + kc(r2(r.zaklad * r.sazba / 100)); });
+    if (rozdil > mez || spatne.length) text.style.color = '#b3261e';
   };
   const pridej = (sazba, zaklad, dan) => {
     const prvniRadek = !radky.length;
@@ -742,12 +748,13 @@ function rozpisDoFormulare(f, z) {
     r.zaklad.oninput = dopocitej; r.sazba.onchange = dopocitej; r.dan.oninput = prepocitej;
     radky.push(r);
   };
-  (puvodni.length ? puvodni : [[21, null, null]]).forEach(x => pridej(...x));
+  // Chybějící DPH (0) se rovnou předvyplní vypočtenou, uloží se tlačítkem Uložit
+  (puvodni.length ? puvodni : [[21, null, null]]).forEach(([s, a, b]) => pridej(s, a, s && a && !b ? r2(a * s / 100) : b));
   souhrn.querySelector('[data-dalsi]').onclick = () => { const jine = [21, 12, 0].find(s => !radky.some(r => Number(r.sazba.value) === s)); pridej(jine === undefined ? 21 : jine, null, null); prepocitej(); };
   castka.oninput = prepocitej;
   if (rezim) rezim.addEventListener('change', prepocitej);
   prepocitej();
-  const vychozi = JSON.stringify(sloupce(cti()));
+  const vychozi = JSON.stringify(sloupce(puvodni.map(([sazba, zaklad, dan]) => ({ sazba, zaklad, dan }))));
   return { hodnoty: () => {
     if (jePdp()) return { zmena: false };
     const h = cti();
