@@ -1,5 +1,5 @@
-// VERZE 2026-12-29 12:49 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-29 12:49';
+// VERZE 2026-12-29 12:53 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-29 12:53';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -8,7 +8,7 @@ const VERZE_ZPRACOVANI = '2026-12-29 12:49';
  *   2. Upravená kopie: oříznutí na samotný doklad a otočení na výšku (PDF), originál ve složce „originály“.
  *   3. List Doklady (jeden řádek = jeden doklad, částky vč. DPH), barevné upozornění na problémy,
  *      list Položky, list Měsíce (součty) a kontrola duplicit.
- *   4. Hotovost a platby kartou se jen zaúčtují; faktury/předpisy účetní schválí → odesílatel dostane e-mail, že může proplatit
+ *   4. Hotovost a platby kartou se jen zaúčtují; faktury/předpisy účetní schválí → Kolja (proplácí) dostane e-mail, odesílatelé ne
  *      (s historií dříve potvrzených dokladů). Každé odeslání se zapíše do listu Oznámení.
  *
  * Spouští se samo (časovače založí uložení klíče ve Správě):
@@ -1149,7 +1149,7 @@ function prepocitejUpozorneni_(r, p) {
   r[DK.ZAVAZNOST - 1] = z;
 }
 
-/** Pošle odesílatelům e-mail se schválenými, dosud neoznámenými fakturami, předpisy a smlouvami. */
+/** Pošle Koljovi (proplácí on; KLIENT_EMAIL z LUX ADMIN) schválené, dosud neoznámené faktury, předpisy a smlouvy. Odesílatelům nic. */
 function odeslatOznameni() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30 * 1000);
@@ -1163,47 +1163,47 @@ function odeslatOznameni_() {
   if (dk.getLastRow() < 2) return vysledek;
   const tz = Session.getScriptTimeZone();
   const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
-  const emaily = emailyOdesilatelu_(ss);
-  const podle = {};
+  const s = { nove: [], historie: [] };
   data.forEach((r, i) => {
     // Schvaluje se proplacení faktur, předpisů a smluv (ne hotovosti ani plateb kartou)
     if (r[DK.KONTROLA - 1] !== 'Zkontrolováno' || r[DK.STAV - 1] !== 'Hotovo' || naMiste_(klicDruhu_(r[DK.DRUH - 1]))) return;
-    const kdo = String(r[DK.KDO - 1]);
-    (podle[kdo] = podle[kdo] || { nove: [], historie: [] })[r[DK.OZNAMENO - 1] ? 'historie' : 'nove'].push(i);
+    s[r[DK.OZNAMENO - 1] ? 'historie' : 'nove'].push(i);
   });
+  if (!s.nove.length) return vysledek;
+  const email = PropertiesService.getScriptProperties().getProperty('KLIENT_EMAIL');
+  if (!email) { vysledek.bezEmailu.push('Kolja'); return vysledek; }
+  let potvrzene = {};
+  try { potvrzene = potvrzeneDoklady_(ss); } catch (e) { /* bez potvrzení od Kolji */ }
+  const zaplaceno = i => !!(data[i][DK.ZAPLACENO - 1] || potvrzene[String(data[i][DK.DOKLAD - 1])]);
   const log = pripravListOznameni_(ss);
   const ted = new Date();
   const fd = d => d instanceof Date ? Utilities.formatDate(d, tz, 'd. M. yyyy') : '';
   const kc = n => typeof n === 'number' ? (n < 0 ? '-' : '') + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ' ').replace('.', ',') + ' Kč' : '';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const tabulka = (radky, sOznamenim) => '<table cellpadding="6" style="border-collapse:collapse;font-size:14px">' +
-    '<tr style="background:#13253d;color:#fff"><th align="left">Doklad</th><th align="left">Datum</th><th align="left">Dodavatel / popis</th><th align="right">Částka vč. DPH</th>' +
+    '<tr style="background:#13253d;color:#fff"><th align="left">Doklad</th><th align="left">Datum</th><th align="left">Dodavatel / popis</th><th align="left">Poslal(a)</th><th align="right">Částka vč. DPH</th>' +
     (sOznamenim ? '<th align="left">Oznámeno</th>' : '') + '</tr>' +
     radky.map(i => { const r = data[i]; return '<tr style="border-bottom:1px solid #ddd"><td>' + esc(r[DK.DOKLAD - 1]) + '</td>' +
       '<td>' + fd(r[DK.DATUM - 1]) + '</td><td>' + esc(r[DK.DODAVATEL - 1]) + (r[DK.POPIS - 1] ? '<br><small>' + esc(r[DK.POPIS - 1]) + '</small>' : '') + '</td>' +
-      '<td align="right">' + kc(r[DK.CASTKA - 1]) + '</td>' + (sOznamenim ? '<td>' + fd(r[DK.OZNAMENO - 1]) + '</td>' : '') + '</tr>'; }).join('') + '</table>';
+      '<td>' + esc(r[DK.POSILA - 1] || r[DK.KDO - 1]) + '</td><td align="right">' + kc(r[DK.CASTKA - 1]) + (zaplaceno(i) ? '<br><small>už zaplaceno</small>' : '') + '</td>' + (sOznamenim ? '<td>' + fd(r[DK.OZNAMENO - 1]) + '</td>' : '') + '</tr>'; }).join('') + '</table>';
 
-  Object.keys(podle).forEach(kdo => {
-    const s = podle[kdo];
-    if (!s.nove.length) return;
-    const email = emaily[kdo];
-    if (!email) { vysledek.bezEmailu.push(kdo); return; }
-    const soucet = s.nove.reduce((a, i) => a + (typeof data[i][DK.CASTKA - 1] === 'number' ? data[i][DK.CASTKA - 1] : 0), 0);
-    const pulRoku = ted.getTime() - 183 * 864e5;
-    const hist = s.historie.filter(i => data[i][DK.OZNAMENO - 1] instanceof Date && data[i][DK.OZNAMENO - 1].getTime() > pulRoku)
-      .sort((a, b) => data[b][DK.OZNAMENO - 1] - data[a][DK.OZNAMENO - 1]).slice(0, 50);
-    const html = '<div style="font-family:Arial,sans-serif;color:#13253d">' +
-      '<p>Ahoj,</p><p><b>schválil jsem k proplacení</b> tyto doklady:</p>' +
-      tabulka(s.nove, false) + '<p><b>Celkem schváleno k proplacení: ' + kc(soucet) + '</b></p>' +
-      (hist.length ? '<h3 style="margin-top:28px">Dříve schválené doklady (posledních 6 měsíců)</h3>' + tabulka(hist, true) : '') +
-      '<p>Díky<br>' + esc(podpis_('PODPIS_DOKLADY', 'Dalibor')) + '</p>' +
-      '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX. Na tento e-mail neodpovídej, s dotazy napiš na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
-    MailApp.sendEmail({ to: email, subject: 'Schváleno k proplacení (' + s.nove.length + ', ' + kc(soucet) + ')',
-      htmlBody: html, name: 'LUX Koupelny' });
-    s.nove.forEach(i => dk.getRange(i + 2, DK.OZNAMENO).setValue(ted));
-    log.appendRow([ted, kdo, email, s.nove.map(i => data[i][DK.DOKLAD - 1]).join(', '), s.nove.length, Math.round(soucet * 100) / 100]);
-    vysledek.odeslano++;
-  });
+  const soucet = s.nove.reduce((a, i) => a + (typeof data[i][DK.CASTKA - 1] === 'number' && !zaplaceno(i) ? data[i][DK.CASTKA - 1] : 0), 0);
+  const pulRoku = ted.getTime() - 183 * 864e5;
+  const hist = s.historie.filter(i => data[i][DK.OZNAMENO - 1] instanceof Date && data[i][DK.OZNAMENO - 1].getTime() > pulRoku)
+    .sort((a, b) => data[b][DK.OZNAMENO - 1] - data[a][DK.OZNAMENO - 1]).slice(0, 50);
+  const odkaz = odkazRozcestniku_();   // Zakazky.gs
+  const html = '<div style="font-family:Arial,sans-serif;color:#13253d">' +
+    '<p>' + esc(osloveniKlienta_()) + ',</p><p><b>schválil jsem k proplacení</b> tyto doklady:</p>' +
+    tabulka(s.nove, false) + '<p><b>Celkem k proplacení: ' + kc(soucet) + '</b></p>' +
+    (odkaz ? '<p style="margin:22px 0"><a href="' + esc(odkaz) + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít aplikaci LUX BIG BOSS</a></p>' : '') +
+    (hist.length ? '<h3 style="margin-top:28px">Dříve schválené doklady (posledních 6 měsíců)</h3>' + tabulka(hist, true) : '') +
+    '<p>Díky<br>' + esc(podpis_('PODPIS_DOKLADY', 'Dalibor')) + '</p>' +
+    '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace LUX Účetní. Na tento e-mail neodpovídej, s dotazy napiš na adresu <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p></div>';
+  MailApp.sendEmail({ to: email, subject: 'Schváleno k proplacení (' + s.nove.length + ', ' + kc(soucet) + ')', htmlBody: html, name: 'LUX Koupelny' });
+  s.nove.forEach(i => dk.getRange(i + 2, DK.OZNAMENO).setValue(ted));
+  log.appendRow([ted, [...new Set(s.nove.map(i => String(data[i][DK.KDO - 1])))].join(', '), email, 'Schváleno k proplacení: ' + s.nove.map(i => data[i][DK.DOKLAD - 1]).join(', '),
+    s.nove.length, Math.round(soucet * 100) / 100]);
+  vysledek.odeslano = 1;
   if (vysledek.odeslano) prepocitejMesice_(ss);
   return vysledek;
 }
@@ -1255,7 +1255,7 @@ function historieOznameni_(ss) {
   const sh = ss.getSheetByName(LIST_OZNAMENI);
   if (!sh || sh.getLastRow() < 2) return [];
   const tz = Session.getScriptTimeZone();
-  const od = Math.max(2, sh.getLastRow() - 99);
+  const od = Math.max(2, sh.getLastRow() - 299);
   return sh.getRange(od, 1, sh.getLastRow() - od + 1, 6).getValues().reverse().map(r => ({
     cas: r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'd.M.yyyy H:mm') : '', kdo: r[1], email: r[2],
     doklady: r[3], pocet: r[4], castka: r[5] }));
@@ -1575,6 +1575,32 @@ function obnovitVraceny_(p) {
   mesiceZastarale_();
 }
 
+/**
+ * Stopa po trvale smazaných dokladech (list Oznámení → LUX Účetní, záložka Odeslané e-maily): číslo, kdo a kdy ho poslal, důvod.
+ * Zapisuje se PŘED smazáním: když se záznam nepovede, nic se nesmaže.
+ */
+function zapisSmazani_(ss, radky) {
+  if (!radky.length) return;
+  const tz = Session.getScriptTimeZone();
+  const ted = new Date();
+  const log = pripravListOznameni_(ss);
+  const zaznamy = radky.map(r => {
+    const duplicita = String(r[DK.UPOZORNENI - 1] || '').split('; ').find(t => t.indexOf('Duplicita') === 0);
+    const vraceno = /^Vráceno [^:]*: ([^|]*)/.exec(String(r[DK.POZN_UCETNI - 1] || ''));
+    const duvod = r[DK.STAV - 1] === 'Duplicita' ? String(duplicita || 'Duplicita').replace(/, vyřazeno do složky Duplicity$/, '')
+      : 'vráceno: ' + (vraceno ? vraceno[1].trim() : 'důvod neuveden');
+    const prijato = r[DK.PRIJATO - 1] instanceof Date ? Utilities.formatDate(r[DK.PRIJATO - 1], tz, 'd.M.yyyy H:mm') : '';
+    return [ted, String(r[DK.KDO - 1]), '(trvale smazáno)',
+      ['SMAZÁNO ' + r[DK.DOKLAD - 1], r[DK.POSILA - 1] ? 'poslal(a) ' + r[DK.POSILA - 1] : '', prijato ? 'přijato ' + prijato : '',
+        String(r[DK.DODAVATEL - 1] || ''), duvod].filter(Boolean).join(' · ').slice(0, 500),
+      1, typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : ''];
+  });
+  const od = log.getLastRow() + 1;
+  const chybi = od + zaznamy.length - 1 - log.getMaxRows();
+  if (chybi > 0) log.insertRowsAfter(log.getMaxRows(), chybi);
+  log.getRange(od, 1, zaznamy.length, 6).setValues(zaznamy);
+}
+
 /** Smaže doklady z evidence i z Disku (jen ty, které splňují podmínku – duplicita, vrácený). */
 function smazatDoklady_(doklady, podminka) {
   const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
@@ -1584,6 +1610,7 @@ function smazatDoklady_(doklady, podminka) {
   const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
   const smazat = [];
   data.forEach((r, i) => { if (hledane.has(String(r[DK.DOKLAD - 1])) && podminka(r)) smazat.push({ i, r }); });
+  zapisSmazani_(ss, smazat.map(x => x.r));
   const auth = { method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
   smazat.forEach(({ r }) => {
     [r[DK.SOUBOR - 1], r[DK.ORIGINAL - 1]].map(idZOdkazu_).filter((id, k, a) => id && a.indexOf(id) === k)

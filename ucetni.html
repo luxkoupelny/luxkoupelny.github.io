@@ -258,7 +258,7 @@
       <div id="blokOznameni" hidden>
         <h2>Schváleno k proplacení, e-mail zatím neodešel</h2>
         <div id="kOznameni"></div>
-        <button class="tlacitko zlate" id="oznamit">✉️ Odeslat e-maily hned</button>
+        <button class="tlacitko zlate" id="oznamit">✉️ Poslat Koljovi hned</button>
       </div>
      </div>
      <aside class="panel" id="panel"><div class="prazdny">Klepněte na doklad vlevo,<br>zobrazí se tady.</div></aside>
@@ -271,7 +271,7 @@
     </div>
 
     <div id="z-oznameni" hidden>
-      <p class="rada" style="margin-top:0">E-maily, které aplikace poslala odesílatelům: schválené doklady k proplacení, vrácené doklady a odkazy pro nové odesílatele.</p>
+      <p class="rada" style="margin-top:0">E-maily, které aplikace poslala: schválené doklady k proplacení (Koljovi), vrácené doklady a odkazy pro nové odesílatele. Zapisují se sem i trvale smazané doklady (SMAZÁNO).</p>
       <div id="oznameni"></div>
     </div>
 
@@ -304,7 +304,7 @@ let rezim = 'hotovost';
 const RADY = {
   hotovost: 'Paragony a účtenky zaplacené hotově. Po zaúčtování do účetní knihy klepněte pod částkou na <b>Zaúčtovat?</b>, doklad se přesune do Zaúčtovaných.',
   karta: 'Paragony a účtenky zaplacené platební kartou. Po zaúčtování do účetní knihy klepněte pod částkou na <b>Zaúčtovat?</b>, doklad se přesune do Zaúčtovaných.',
-  faktury: 'Faktury, předpisy a smlouvy. Nejdřív <b>Schválit k proplacení</b> (odesílatel dostane e-mailem sestavu, denně kolem 15:00 nebo hned tlačítkem dole), po zaúčtování <b>Zaúčtovat?</b>.',
+  faktury: 'Faktury, předpisy a smlouvy. Nejdřív <b>Schválit k proplacení</b> (sestavu dostane e-mailem jen Kolja, denně kolem 15:00 nebo hned tlačítkem dole), po zaúčtování <b>Zaúčtovat?</b>.',
   duplicity: 'Doklady vyřazené jako jisté duplicity (stejné číslo, dodavatel i částka). Nepočítají se do součtů. <b>Smazat trvale</b> je odstraní z evidence i z Disku.',
   vracene: 'Doklady vrácené odesílatelům k opravě (odešel jim e-mail s důvodem). Nepočítají se do součtů. Opravený doklad odesílatel pošle znovu jako nový. <b>↩ Obnovit</b> vrátí doklad do evidence, <b>Smazat trvale</b> ho odstraní z evidence i z Disku.',
   platby: 'Platební kalendář: neuhrazené faktury a předpisy <b>schválené k proplacení</b> a vystavené na tuto účetní jednotku, podle splatnosti. Neschválené a doklady s jiným nebo chybějícím IČO odběratele sem nepatří. <b>QR platba</b> ukáže kód pro bankovní aplikaci. Zaplacené faktury zmizí samy po načtení výpisu z banky (připravuje se). Chybí-li účet nebo splatnost, doplňte je přes <b>✎ Opravit údaje</b>.',
@@ -360,15 +360,15 @@ if (!p.s || !p.u) {
   $('smazatVse').onclick = ev => {
     const t = ev.target;
     if (!t.dataset.potvrdit) { t.dataset.potvrdit = '1'; t.textContent = 'Opravdu smazat ' + vyber.length + ' duplicit z evidence i Disku? Klepněte znovu'; setTimeout(() => { delete t.dataset.potvrdit; t.textContent = '🗑 Smazat trvale všechny zobrazené duplicity'; }, 5000); return; }
-    volej('ucetni_smazat_duplicity', { doklady: vyber.map(d => d.doklad) }, t).then(ok => ok && toast('Duplicity smazány'));
+    volej('ucetni_smazat_duplicity', { doklady: vyber.map(d => d.doklad) }, t).then(ok => ok && toast('Duplicity smazány' + stopaSmazani(vyber[0].doklad)));
   };
   window.addEventListener('resize', prizpusobVysku);
   $('oznamit').onclick = async ev => {
     const v = await volej('ucetni_oznamit', {}, ev.target);
     if (v && data.oznameniVysledek) {
       const o = data.oznameniVysledek;
-      toast(o.odeslano ? 'Odesláno e-mailů: ' + o.odeslano : 'Nebylo co odeslat');
-      if (o.bezEmailu && o.bezEmailu.length) zprava('chyba', 'Bez e-mailu (doplní správce): ' + o.bezEmailu.join(', '));
+      if (o.odeslano || !(o.bezEmailu || []).length) toast(o.odeslano ? 'Odesláno' : 'Nebylo co odeslat');
+      if (o.bezEmailu && o.bezEmailu.length) zprava('chyba', 'Neodesláno, chybí e-mail: ' + o.bezEmailu.join(', ') + '. Doplní se v LUX ADMIN → Nastavení.');
     }
   };
 }
@@ -576,7 +576,7 @@ function radekDokladu(d, bezCasu) {
 
   // Pravý sloupec: částka a pod ní stav / další krok
   let prava = '<span class="kc">' + (zpracovano ? (z.mena && z.mena !== 'CZK' && typeof z.castka === 'number' ? z.castka + ' ' + esc(z.mena) : kc(z.castka)) : '') + '</span>';
-  if (faktura && z.kontrola) prava += '<button class="info-ok" data-a="zrusit" title="' + (z.oznameno ? 'Už oznámeno odesílateli' : 'Klepnutím zrušíte schválení') + '"' + (z.oznameno ? ' disabled' : '') + '>✓ Schváleno k proplacení ' + dt(z.kontrolaDne) + (z.oznameno ? ' · oznámeno' : '') + '</button>';
+  if (faktura && z.kontrola) prava += '<button class="info-ok" data-a="zrusit" title="' + (z.oznameno ? 'Už oznámeno Koljovi' : 'Klepnutím zrušíte schválení') + '"' + (z.oznameno ? ' disabled' : '') + '>✓ Schváleno k proplacení ' + dt(z.kontrolaDne) + (z.oznameno ? ' · oznámeno' : '') + '</button>';
   if (vadny) prava += '<button class="jemne" data-a="upravit">✎ Opravit údaje</button><button class="jemne vratitHl" data-a="vratit">↩ Vrátit odesílateli</button>';
   if (aktivni && !vadny && faktura && !z.kontrola) prava += '<button class="jemne schvalit" data-a="zkontrolovat">Schválit k proplacení</button>';
   if (aktivni && !vadny && (!faktura || z.kontrola)) prava += '<button class="jemne" data-a="zauctovat">Zaúčtovat?</button>';
@@ -614,8 +614,8 @@ function radekDokladu(d, bezCasu) {
   const sm = na('smazat', ev => {
     const t = ev.target;
     if (!t.dataset.potvrdit) { t.dataset.potvrdit = '1'; t.textContent = 'Opravdu smazat z evidence i Disku? Klepněte znovu'; setTimeout(() => { delete t.dataset.potvrdit; t.textContent = '🗑 Smazat trvale'; }, 5000); return; }
-    if (duplicita) volej('ucetni_smazat_duplicity', { doklady: [d.doklad] }, t).then(ok => ok && toast('Duplicita smazána'));
-    else volej('ucetni_smazat_vracene', { doklady: [d.doklad] }, t).then(ok => ok && toast('Doklad smazán'));
+    if (duplicita) volej('ucetni_smazat_duplicity', { doklady: [d.doklad] }, t).then(ok => ok && toast('Duplicita smazána' + stopaSmazani(d.doklad)));
+    else volej('ucetni_smazat_vracene', { doklady: [d.doklad] }, t).then(ok => ok && toast('Doklad smazán' + stopaSmazani(d.doklad)));
   });
   na('obnovit', ev => volej('ucetni_obnovit', { doklad: d.doklad }, ev.target).then(ok => ok && toast('Obnoveno – doklad je zpět v evidenci')));
   na('zauctovat', ev => volej('ucetni_zauctovat', { doklady: [d.doklad], ok: true }, ev.target).then(ok => ok && toast('Zaúčtováno – přesunuto do Zaúčtovaných')));
@@ -629,6 +629,11 @@ function radekDokladu(d, bezCasu) {
   const u = na('upravit', () => { if (otevrene.has(d.doklad)) otevrene.delete(d.doklad); else otevrene.add(d.doklad); vykresli(); });
   if (u && otevrene.has(d.doklad)) el.append(formularUpravy(d));
   return el;
+}
+
+/** Potvrzení, že server o smazání zapsal záznam (starší server ho nezapisuje). */
+function stopaSmazani(doklad) {
+  return (data.oznameni || []).some(x => String(x.doklady).indexOf('SMAZÁNO ' + doklad + ' ') === 0) ? '. Záznam je v Odeslané e-maily.' : '';
 }
 
 /** Server u vráceného dokladu nenašel odesílatele (poznámka „e-mail neposlán“). */
@@ -779,12 +784,11 @@ function rozpisDoFormulare(f, z) {
 function vykresliKontrolu() {
   const fakt = data.doklady.filter(d => d.z && d.z.zpracovani === 'Hotovo' && !naMiste(d.z.druh) && !d.z.vraceno);
   const neozn = fakt.filter(d => d.z.kontrola && !d.z.oznameno);
-  const emaily = new Set(data.emaily || []);
   const podle = {};
   neozn.forEach(d => (podle[d.kdo] = podle[d.kdo] || []).push(d));
-  $('kOznameni').innerHTML = neozn.length ? '<table class="t"><tr><th>Odesílatel</th><th class="n">Dokladů</th><th class="n">Částka</th><th>E-mail</th></tr>' +
+  $('kOznameni').innerHTML = neozn.length ? '<table class="t"><tr><th>Účetní jednotka</th><th class="n">Dokladů</th><th class="n">Částka</th></tr>' +
     Object.keys(podle).map(kdo => '<tr><td>' + esc(kdo) + '</td><td class="n">' + podle[kdo].length + '</td><td class="n">' + kc(podle[kdo].reduce((s, d) => s + czk(d), 0)) +
-      '</td><td>' + (emaily.has(kdo) ? '✓' : '⚠️ chybí, doplní správce') + '</td></tr>').join('') + '</table>' : '<p class="rada">Nic nečeká.</p>';
+      '</td></tr>').join('') + '</table>' : '<p class="rada">Nic nečeká.</p>';
   $('oznamit').hidden = !neozn.length;
 }
 
