@@ -15,16 +15,11 @@
   .blok { border: 1px solid #e3e6ea; background: #fff; border-radius: 12px; padding: 4px 16px 14px; margin: 14px 0; box-shadow: 0 1px 2px rgba(19,37,61,.04); }
   .blok > h2 { margin-top: 12px; }
   .blok.osoba { border-left: 4px solid #ba9344; background: #fffdf8; }
-  .blok.nulovani { border-color: #f0b4ae; background: #fff6f5; }
   .pole { display: block; font-size: .82rem; color: #5a6672; margin: 6px 0; }
   .pole input { margin-top: 3px; }
   .pole .vedle { display: flex; gap: 8px; }
   .pole2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   @media (max-width: 520px) { .pole2 { grid-template-columns: 1fr; } }
-  .zaskrt { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
-  .zaskrt input { width: auto; margin: 0; }
-  .tlacitko.cervene { background: #c0392b; color: #fff; }
-  .tlacitko.cervene:disabled { opacity: .45; }
   .org { padding: 0; overflow: hidden; }
   .org-radek { display: flex; gap: 10px; align-items: center; padding: 9px 12px; cursor: pointer; user-select: none; }
   .org-radek:hover { background: #f6f7f9; }
@@ -35,9 +30,9 @@
   .org-detail { padding: 6px 12px 12px; border-top: 1px solid #eef0f2; font-size: .93rem; }
   .org-detail .info { margin: 2px 0 8px; }
   .org-detail h3 { font-size: .95rem; }
-  .org-osoba { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
-  .org-osoba span { flex: 1; }
-  .org-osoba button { background: none; border: 0; color: #a33; cursor: pointer; font-size: .85rem; padding: 2px 4px; }
+  .org-osoba { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 3px 0; }
+  .org-osoba span { flex: 1; min-width: 150px; }
+  .org-osoba button { background: none; border: 0; white-space: nowrap; color: #a33; cursor: pointer; font-size: .85rem; padding: 2px 4px; }
   .org-detail input { padding: 7px 9px; font-size: .9rem; }
   .org { transition: opacity .2s, filter .2s; }
   .org.otevrena { border-color: #13253d; box-shadow: 0 4px 16px rgba(19,37,61,.18); }
@@ -73,25 +68,13 @@
   <div id="sprava" hidden>
     <button class="ozubene" id="ozubene" title="Nastavení"><span>⚙️</span> Nastavení</button>
     <h1>LUX ADMIN</h1>
-    <div class="zalozky">
-      <button data-zalozka="odesilatele" class="aktivni">Organizace</button>
-      <button data-zalozka="doklady">Doklady</button>
-    </div>
-
     <div id="z-odesilatele">
-      <p class="rada" style="margin:0 0 6px">Každá organizace (škola, firma) má vlastní odkaz a složku na Disku. Uvnitř jsou její odesílatelé.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div id="novaOrg" style="display:none;gap:8px;flex-wrap:wrap">
         <input type="text" id="noveJmeno" placeholder="Název (nepovinné, jinak z ARES)" style="flex:2;min-width:180px">
         <input type="text" id="noveIco" inputmode="numeric" placeholder="IČO" style="flex:1;min-width:100px">
         <button class="tlacitko hlavni male" id="pridat" style="margin:0">Přidat organizaci</button>
       </div>
       <div id="seznam"></div>
-    </div>
-
-    <div id="z-doklady" hidden>
-      <p class="kdo" id="slozkaOdkaz"></p>
-      <p class="rada">Soubory a složky otevře jen majitel Disku, na kterém aplikace běží.</p>
-      <div id="doklady"></div>
     </div>
 
     <div id="z-nastaveni" hidden>
@@ -100,7 +83,7 @@
       <p class="kdo" id="slozkaTed"></p>
       <input type="url" id="novaSlozka" placeholder="Odkaz na jinou složku z Google Disku">
       <button class="tlacitko vedlejsi" id="zmenitSlozku">Změnit složku</button>
-      <p class="rada">Odkaz na složku pošle majitel Disku (pravé tlačítko na složce → Sdílet → Kopírovat odkaz). Složka musí být na jeho Disku. Vy ji otevřít nemusíte, nové doklady pak půjdou tam a dosavadní zůstanou, kde jsou.</p>
+      <p class="rada">Nové doklady půjdou do zvolené složky, dosavadní zůstanou, kde jsou. Složku vytvořte na Disku účtu LUX a vložte sem její odkaz (Sdílet → Kopírovat odkaz).</p>
       </section>
       <section class="blok">
       <h2>Rozpoznávání dokladů (AI Gemini)</h2>
@@ -136,22 +119,9 @@
         <button class="tlacitko vedlejsi male" id="ulozitMax" style="margin:0">Uložit</button>
       </div>
       </section>
-      <section class="blok nulovani">
-      <h2>Vynulovat pro ostrý provoz</h2>
-        <p class="rada" style="margin-top:0">Smaže <b>všechny doklady</b> (soubory na Disku jdou do koše, kde zůstanou 30 dní) a přehledy, odeslané e-maily i čísla dokladů (další bude D00001). Klíč Gemini, odkazy a složka zůstanou.</p>
-        <label class="zaskrt"><input type="checkbox" id="nulovatOrg"> Smazat i organizace a odesílatele (jejich odkazy přestanou fungovat)</label>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <input type="text" id="nulovatPotvrzeni" placeholder="Pro potvrzení napište VYNULOVAT" autocomplete="off">
-          <button class="tlacitko cervene male" id="nulovat" style="margin:0" disabled>Vynulovat</button>
-        </div>
-      </section>
       <section class="blok">
       <h2>Verze serveru</h2>
       <p class="rada" id="verzeServeru" style="margin-top:0"></p>
-      </section>
-      <section class="blok">
-      <h2>Jiná instalace</h2>
-      <a class="tlacitko vedlejsi" href="sprava.html?prihlasit=1">Přihlásit se k jiné instalaci (adresa /exec + kód)</a>
       </section>
     </div>
 
@@ -166,7 +136,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tento LUX ADMIN počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, LUX ADMIN nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-24 11:28', prijem: '2026-12-21 11:30', zpracovani: '2026-12-29 12:53', platby: '2026-12-24 12:00', zakazky: '2026-12-24 11:28' };
+const SERVER_VERZE = { sprava: '2026-12-29 15:20', prijem: '2026-12-21 11:30', zpracovani: '2026-12-29 15:20', platby: '2026-12-29 15:20', zakazky: '2026-12-29 15:20' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -215,21 +185,19 @@ if (!p.s || !p.a) {
   try { data = JSON.parse(localStorage.getItem('lux-sprava-data')); } catch (e) { data = null; }
   if (data) vykresli();
   volej('sprava_prehled');
-  const prepni = z => {
-    document.querySelectorAll('[data-zalozka]').forEach(x => x.classList.toggle('aktivni', x.dataset.zalozka === z));
-    $('ozubene').classList.toggle('aktivni', z === 'nastaveni');
-    ['odesilatele', 'doklady', 'nastaveni'].forEach(x => { $('z-' + x).hidden = x !== z; });
-    if (z === 'doklady') volej('sprava_prehled');
-  };
-  document.querySelectorAll('[data-zalozka]').forEach(b => b.onclick = () => prepni(b.dataset.zalozka));
   // Ozubené kolo: Nastavení; druhé klepnutí vrátí na Organizace
-  $('ozubene').onclick = () => prepni($('z-nastaveni').hidden ? 'nastaveni' : 'odesilatele');
+  $('ozubene').onclick = () => {
+    const nast = $('z-nastaveni').hidden;
+    $('z-nastaveni').hidden = !nast; $('z-odesilatele').hidden = nast;
+    $('ozubene').classList.toggle('aktivni', nast);
+    $('ozubene').innerHTML = nast ? '← Odesílatelé' : '<span>⚙️</span> Nastavení';
+  };
   $('pridat').onclick = async ev => {
     let jmeno = $('noveJmeno').value.trim();
     const ico = $('noveIco').value.replace(/\D/g, '');
     if (!jmeno && !ico) { chyba('Napište název organizace nebo její IČO.'); return; }
     if (ico && !icoOk(ico)) { chyba('IČO ' + ico + ' není platné (8 číslic, kontrolní číslice nesedí).'); return; }
-    const uz = ico && data && data.odesilatele.find(o => o.org && o.org.ico === ('00000000' + ico).slice(-8) && !jeStary(o));
+    const uz = ico && data && data.odesilatele.find(o => o.org && o.org.ico === ('00000000' + ico).slice(-8));
     if (uz) { chyba('Organizace s IČO ' + uz.org.ico + ' už v seznamu je: ' + uz.jmeno + '.'); return; }
     // Bez názvu: dočasný název, po načtení z ARES se přejmenuje na název organizace
     const docasny = !jmeno;
@@ -245,7 +213,7 @@ if (!p.s || !p.a) {
         await volej('sprava_prejmenovat', { k: nova.k, jmeno: kratkyNazev(o.org.nazev) }, ev.target);
       }
     }
-    toast('Organizace přidána. Přidejte odesílatele nebo jim pošlete odkaz.');
+    toast('Organizace přidána. Teď do ní přidejte odesílatele.');
   };
   $('zmenitSlozku').onclick = async ev => {
     if (await volej('sprava_slozka', { odkaz: $('novaSlozka').value }, ev.target)) { $('novaSlozka').value = ''; toast('Složka změněna'); }
@@ -255,16 +223,11 @@ if (!p.s || !p.a) {
     if (await volej('sprava_ai_klic', { klic: $('aiKlic').value.trim() }, ev.target)) { $('aiKlic').value = ''; toast('Klíč funguje, zpracování zapnuto'); }
   };
   $('aiZnovu').onclick = ev => volej('sprava_ai_znovu', {}, ev.target).then(ok => ok && toast('Zařazeno znovu ke zpracování'));
-  $('nulovatPotvrzeni').oninput = () => { $('nulovat').disabled = $('nulovatPotvrzeni').value.trim().toUpperCase() !== 'VYNULOVAT'; };
-  $('nulovat').onclick = async ev => {
-    const ok = await volej('sprava_vynulovat', { potvrzeni: $('nulovatPotvrzeni').value, vcetneOrganizaci: $('nulovatOrg').checked }, ev.target);
-    if (ok) { $('nulovatPotvrzeni').value = ''; $('nulovat').disabled = true; $('nulovatOrg').checked = false; toast(data.hlaska || 'Vynulováno'); zprava('ok', data.hlaska || 'Vynulováno'); }
-  };
   $('ulozitMax').onclick = async ev => { if (await volej('sprava_max', { mb: $('maxMb').value }, ev.target)) toast('Uloženo'); };
   $('ucetniPoslat').onclick = async () => {
     if (!data || !data.ucetni) return;
     const text = 'Ahoj, tady je odkaz na aplikaci LUX Účetní (kontrola a zpracování dokladů). Otevři ho v počítači i v telefonu a nainstaluj si ho jako aplikaci: ' + data.ucetni;
-    await posli(text, 'Přehled dokladů', '');
+    await posli(text, 'LUX Účetní – odkaz do aplikace', '');
   };
   $('ucetniKopirovat').onclick = ev => data && kopiruj(data.ucetni, ev.target);
   const hlaska = ok => { if (ok && data.hlaska) { toast(data.hlaska); zprava('ok', data.hlaska); } };
@@ -311,12 +274,6 @@ async function posli(text, predmet, email) {
   toast('Otevřel se Gmail se zprávou. Text je i ve schránce (Ctrl+V do SMS/WhatsApp).');
 }
 
-/** Záznam ze starší verze, kde řádek byl člověk (jméno a příjmení), ne organizace. */
-function jeStary(o) {
-  const nazev = o.org && o.org.nazev || '';
-  return !(o.osoby || []).length && /^\S+ \S+$/.test(o.jmeno) && !/^IČO /.test(o.jmeno) && !/škol|firma|s\.r\.o|a\.s\.|obec|město|spol|^(ZŠ|MŠ|SŠ|ZUŠ|ŠJ|DDM|ŠD)\s/i.test(o.jmeno) &&
-    !(nazev && nazev.toLowerCase() !== o.jmeno.toLowerCase() && /škol|organizace|s\.r\.o|a\.s\.|spol|obec|město|ústav|družstvo/i.test(nazev));
-}
 /** Organizace založená jen s IČO, které se nepovedlo přejmenovat podle ARES → přejmenovat. */
 /** Návrh krátkého názvu z ARES: „Základní škola a Mateřská škola Libotenice, příspěvková organizace“ → „ZŠ a MŠ Libotenice“. */
 function kratkyNazev(n) {
@@ -337,7 +294,7 @@ function vykresli() {
   if (data) {
     const v = data.verze || {}, t = x => x || 'starší (bez čísla verze)';
     $('verzeServeru').textContent = 'Sprava.gs: ' + t(v.sprava) + ' · Prijem.gs: ' + t(v.prijem) + ' · Zpracovani.gs: ' + t(v.zpracovani) + ' · Platby.gs: ' + (v.platby || 'chybí') + ' · Zakazky.gs: ' + (v.zakazky || 'chybí');
-    const stare = [['sprava', 'Sprava.gs'], ['prijem', 'Prijem.gs'], ['zpracovani', 'Zpracovani.gs'], ['platby', 'Platby.gs (nový soubor)'], ['zakazky', 'Zakazky.gs (nový soubor)']]
+    const stare = [['sprava', 'Sprava.gs'], ['prijem', 'Prijem.gs'], ['zpracovani', 'Zpracovani.gs'], ['platby', 'Platby.gs'], ['zakazky', 'Zakazky.gs']]
       .filter(([k]) => (v[k] || '') < SERVER_VERZE[k]).map(([k, n]) => n + (v[k] ? ' (na serveru ' + v[k] + ', má být ' + SERVER_VERZE[k] + ')' : ' (má být ' + SERVER_VERZE[k] + ')'));
     $('staryServer').hidden = !stare.length;
     $('staryServer').textContent = stare.length ? '⚠️ Na serveru běží starší ' + (stare.length > 1 ? 'soubory: ' : 'soubor ') + stare.join(', ') +
@@ -347,55 +304,45 @@ function vykresli() {
   const kl = data.klient;
   if (kl) {
     if (document.activeElement !== $('klientEmail')) $('klientEmail').value = kl.email || '';
-    $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail klienta není vyplněný, přehled nechodí.';
+    $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail Kolji není vyplněný, přehled nechodí.';
   }
   $('klientPrehled').disabled = !(kl && kl.email);
   $('luxPoslat').disabled = !(kl && kl.email && data.zakazky);
   $('luxKopirovat').disabled = !data.zakazky;
   $('luxOtevrit').hidden = !data.zakazky; if (data.zakazky) $('luxOtevrit').href = data.zakazky.replace('zakazky.html?', 'lux.html?');
   const s = $('seznam');
-  s.innerHTML = data.odesilatele.length ? '' : '<p class="rada">Zatím žádná škola ani firma. Přidejte první nahoře.</p>';
+  $('novaOrg').style.display = data.odesilatele.length ? 'none' : 'flex';   // LUX = jediná organizace
+  s.innerHTML = data.odesilatele.length ? '' : '<p class="rada">Zatím žádná organizace. Přidejte ji nahoře.</p>';
   data.odesilatele.forEach(o => {
     const r = document.createElement('div');
     const osoby = (o.osoby || []).map(x => typeof x === 'string' ? { jmeno: x, email: '' } : x);
-    const stary = jeStary(o);
-    const cile = data.odesilatele.filter(x => x.k !== o.k && !jeStary(x));
     const otevrena = otevreneOrg.has(o.k);
     r.className = 'radek org' + (o.aktivni ? '' : ' vypnuty') + (otevrena ? ' otevrena' : '');
     r.innerHTML = '<div class="org-radek" data-a="rozbalit"><span class="org-sipka">▶</span>' +
       '<span class="org-nazev">' + esc(o.jmeno) + '</span>' +
-      '<span class="org-meta">' + (o.org ? 'IČO ' + esc(o.org.ico) : '⚠️ bez IČO') + (stary ? ' · ⚠️ převést' : '') +
+      '<span class="org-meta">' + (o.org ? 'IČO ' + esc(o.org.ico) : '⚠️ bez IČO') + 
         ' · 👤 ' + osoby.length + ' · ' + o.pocet + ' dokl.' + (o.aktivni ? '' : ' · vypnuta') + '</span></div>' +
       '<div class="org-detail"' + (otevrena ? '' : ' hidden') + '>' +
       '<div class="info">' + (o.org ? 'Úplný název (z ARES, pro kontrolu dokladů): ' + esc(o.org.nazev) + (o.org.adresa ? ', ' + esc(o.org.adresa) : '') : '⚠️ Chybí IČO – na dokladech se nekontroluje odběratel (Více…)') +
         (o.posledni ? '<br>Naposledy odesláno ' + esc(o.posledni) : '') + '</div>' +
-      (stary ? '' : '<div style="display:flex;gap:8px;align-items:center;margin:4px 0 8px"><label style="white-space:nowrap;font-weight:600">Zobrazovat jako:</label>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin:4px 0 8px"><label style="white-space:nowrap;font-weight:600">Zobrazovat jako:</label>' +
         '<input type="text" data-a="zobrazit" value="' + esc(o.jmeno) + '" style="flex:1;min-width:0">' +
-        '<button class="tlacitko vedlejsi male" data-a="zobrazitUlozit" style="margin:0">Uložit</button></div>') +
-      (stary ? '<div class="zprava" style="display:block;background:#fdf3dc;margin:8px 0;padding:10px;border-radius:8px">Záznam ze starší verze: <b>' + esc(o.jmeno) + '</b> je člověk, ne organizace. ' +
-        (cile.length && !o.pocet ? '<div style="margin-top:8px"><b>a)</b> Patří do organizace, která už v seznamu je: přesune se do ní jako odesílatel a tento záznam zmizí.' +
-          '<div style="display:flex;gap:8px;margin-top:6px"><select data-a="cil" style="flex:1;min-width:0;padding:7px">' +
-          cile.map(x => '<option value="' + esc(x.k) + '"' + (o.org && x.org && x.org.ico === o.org.ico ? ' selected' : '') + '>' + esc(x.jmeno) + (x.org ? ' (IČO ' + esc(x.org.ico) + ')' : '') + '</option>').join('') +
-          '</select><button class="tlacitko hlavni male" data-a="presunout" style="margin:0">Přesunout</button></div></div>' : '') +
-        '<div style="margin-top:8px">' + (cile.length && !o.pocet ? '<b>b)</b> ' : '') + 'Udělat z něj organizaci: záznam dostane tento název, ' + esc(o.jmeno) + ' bude její odesílatel, odkaz i doklady zůstanou.' +
-        '<div style="display:flex;gap:8px;margin-top:6px"><input type="text" data-a="prevestNazev" placeholder="Název organizace (krátce)" value="' + esc(o.org ? kratkyNazev(o.org.nazev) : '') + '">' +
-        '<button class="tlacitko hlavni male" data-a="prevest" style="margin:0">Převést</button></div></div></div>' : '') +
+        '<button class="tlacitko vedlejsi male" data-a="zobrazitUlozit" style="margin:0">Uložit</button></div>' +
       '<div style="margin:8px 0 4px"><b>Odesílatelé</b></div>' +
       (osoby.map((x, i) => '<div class="org-osoba"><span>👤 ' + esc(x.jmeno) +
         (x.email ? ' <small style="color:#666">· ' + esc(x.email) + '</small>' : '') + '</span>' +
         (x.email && o.aktivni ? '<button data-poslat="' + i + '" title="Poslat e-mailem odkaz a návod" style="color:#13253d">✉️ ' + (x.odeslano ? 'poslat znovu' : 'poslat odkaz') + '</button>' : '') +
         (x.odeslano ? '<small style="color:#1e7d32;white-space:nowrap" title="Odkaz s návodem naposledy odeslán ' + esc(x.odeslano) + '">✓ ' + esc(x.odeslano) + '</small>' : '') +
+        (o.odkaz && o.aktivni ? '<button data-kopie="' + i + '" title="Zkopírovat osobní odkaz (např. do SMS)" style="color:#13253d">kopírovat odkaz</button>' : '') +
         '<button data-osoba="' + i + '" title="Odebrat">✕ odebrat</button></div>').join('') ||
-        '<p class="rada" style="margin:2px 0">Zatím nikdo. Přidejte je tady, nebo se přidají sami na odkazu organizace.</p>') +
+        '<p class="rada" style="margin:2px 0">Zatím nikdo.</p>') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px"><input type="text" data-a="osJmeno" placeholder="Jméno Příjmení" style="flex:2;min-width:140px">' +
       '<input type="text" inputmode="email" data-a="osEmail" placeholder="E-mail (oznámení)" style="flex:2;min-width:140px">' +
       '<button class="tlacitko vedlejsi male" data-a="osPridat" style="margin:0">+ Přidat odesílatele</button></div>' +
-      '<button class="tlacitko zlate male" data-a="sdilet">📤 Připravit odkaz</button>' +
-      '<button class="tlacitko vedlejsi male" data-a="kopirovat">Kopírovat odkaz</button>' +
       '<button class="tlacitko vedlejsi male" data-a="vice">Více…</button>' +
       '<div data-vice hidden>' +
       '<label class="prepinac"><input type="checkbox" data-a="aktivni"' + (o.aktivni ? ' checked' : '') + '> Aktivní (smí posílat doklady)</label>' +
-      '<button class="tlacitko vedlejsi male" data-a="novy">Nový odkaz (starý přestane fungovat)</button>' +
+      '<button class="tlacitko vedlejsi male" data-a="novy">Nové odkazy pro všechny odesílatele (dosavadní přestanou fungovat)</button>' +
       (o.pocet ? '' : '<button class="tlacitko vedlejsi male" data-a="smazat">🗑 Smazat organizaci</button>') +
       '<h3 style="margin:14px 0 4px">IČO, název a sídlo (odběratel na dokladech)</h3>' +
       '<p class="rada" style="margin:0 0 6px">Na tuto organizaci musí být vystavené faktury a smlouvy. Stačí IČO a „Načíst z ARES“, název a sídlo se doplní samy.</p>' +
@@ -415,22 +362,16 @@ function vykresli() {
       if (otevrit) setTimeout(() => s.querySelector('.org.otevrena')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
     };
     const pole = a => q(a).value.trim();
-    q('sdilet').onclick = async () => {
-      if (!o.odkaz) { zprava('chyba', 'Odkaz zatím není k dispozici.'); return; }
-      const text = 'Dobrý den, zde je odkaz pro posílání dokladů za ' + o.jmeno + ' účetní organizaci. Otevřete ho v telefonu a přidejte si ho na plochu: ' + o.odkaz;
-      await posli(text, 'Odesílání dokladů – ' + o.jmeno, osoby.map(x => x.email).filter(Boolean).join(','));
-    };
-    q('kopirovat').onclick = ev => kopiruj(o.odkaz, ev.target);
     q('vice').onclick = () => { const v = r.querySelector('[data-vice]'); v.hidden = !v.hidden; };
     q('aktivni').onchange = ev => volej('sprava_aktivni', { k: o.k, aktivni: ev.target.checked });
     const novy = q('novy');
     novy.onclick = () => {
       if (!novy.dataset.potvrdit) {
         novy.dataset.potvrdit = '1'; novy.textContent = 'Opravdu? Klepněte znovu.';
-        setTimeout(() => { delete novy.dataset.potvrdit; novy.textContent = 'Nový odkaz (starý přestane fungovat)'; }, 4000);
+        setTimeout(() => { delete novy.dataset.potvrdit; novy.textContent = 'Nové odkazy pro všechny odesílatele (dosavadní přestanou fungovat)'; }, 4000);
         return;
       }
-      volej('sprava_novy_odkaz', { k: o.k }, novy).then(ok => ok && toast('Nový odkaz připraven – pošlete ho odesílatelům'));
+      volej('sprava_novy_odkaz', { k: o.k }, novy).then(ok => ok && toast('Dosavadní odkazy neplatí. Pošlete odesílatelům nové (✉️ poslat znovu).'));
     };
     const smaz = q('smazat');
     if (smaz) smaz.onclick = () => {
@@ -441,18 +382,14 @@ function vykresli() {
       }
       volej('sprava_smazat', { k: o.k }, smaz).then(ok => ok && toast('Smazáno'));
     };
-    if (stary && q('presunout')) q('presunout').onclick = async ev => {
-      const cil = q('cil').value;
-      if (!(await volej('sprava_osoba_pridat', { k: cil, jmeno: o.jmeno, email: (o.email || '').split(/[\s,;]+/)[0] || '' }, ev.target))) return;
-      if (await volej('sprava_smazat', { k: o.k }, ev.target)) { otevreneOrg.clear(); otevreneOrg.add(cil); vykresli(); toast(o.jmeno + ' přesunut(a) do organizace'); }
-    };
-    if (stary) q('prevest').onclick = ev => volej('sprava_prevest', { k: o.k, nazev: pole('prevestNazev') }, ev.target).then(ok => ok && toast('Převedeno'));
     q('osPridat').onclick = ev => {
       if (!emailyOk(pole('osEmail'))) { chyba('E-mail není celý (chybí @ a doména).'); return; }
       volej('sprava_osoba_pridat', { k: o.k, jmeno: pole('osJmeno'), email: pole('osEmail') }, ev.target).then(ok => ok && toast('Odesílatel přidán'));
     };
     r.querySelectorAll('[data-poslat]').forEach(b => b.onclick = ev =>
       volej('sprava_poslat_odkaz', { k: o.k, jmeno: osoby[b.dataset.poslat].jmeno }, ev.target).then(ok => ok && toast('Odkaz s návodem odeslán na ' + osoby[b.dataset.poslat].email)));
+    // Osobní odkaz: stejný, jaký posílá server e-mailem (jméno už vyplněné)
+    r.querySelectorAll('[data-kopie]').forEach(b => b.onclick = ev => kopiruj(o.odkaz + '&j=' + encodeURIComponent(osoby[b.dataset.kopie].jmeno), ev.target));
     r.querySelectorAll('[data-osoba]').forEach(b => b.onclick = ev =>
       volej('sprava_osoba_odebrat', { k: o.k, jmeno: osoby[b.dataset.osoba].jmeno }, ev.target).then(ok => ok && toast('Odebráno')));
     q('ares').onclick = ev => volej('sprava_organizace', { k: o.k, ico: pole('ico'), ares: true }, ev.target)
@@ -468,7 +405,6 @@ function vykresli() {
   });
   s.classList.toggle('zamereno', data.odesilatele.some(o => otevreneOrg.has(o.k)));
 
-  $('slozkaOdkaz').innerHTML = data.slozka ? '📁 <a target="_blank" href="' + esc(data.slozka.url) + '">Otevřít složku „' + esc(data.slozka.nazev) + '“</a>' : '';
   $('slozkaTed').innerHTML = data.slozka ? 'Teď: <a target="_blank" href="' + esc(data.slozka.url) + '">' + esc(data.slozka.nazev) + '</a>' : '⚠️ Složka není dostupná, zvolte ji.';
   if (document.activeElement !== $('maxMb')) $('maxMb').value = data.maxMb;
   const ai = data.ai;
@@ -478,14 +414,6 @@ function vykresli() {
     $('aiUlozit').textContent = ai.klic ? 'Změnit klíč' : 'Uložit klíč a zapnout';
     $('aiZnovu').hidden = !ai.chyby;
   }
-  // Odesílatel (osoba); organizace jen když je jich víc
-  const viceOrg = new Set(data.doklady.map(d => d.kdo)).size > 1 || (data.odesilatele || []).length > 1;
-  const kdo = d => [viceOrg ? d.kdo : '', d.posila].filter(Boolean).join(' · ') || d.kdo;
-  $('doklady').innerHTML = data.doklady.length ? data.doklady.map(d =>
-    '<div class="dokl">' + esc(d.cas) + ' · <b>' + esc(kdo(d)) + '</b> · ' +
-    (d.url ? '<a target="_blank" href="' + esc(d.url) + '">' + esc(d.nazev) + '</a>' : esc(d.nazev)) +
-    (d.stran > 1 ? ' (' + d.stran + ' str.)' : '') + (d.stav !== 'Hotovo' ? ' · <i>' + esc(d.stav) + '</i>' : '') + '</div>').join('')
-    : '<p class="rada">Zatím žádné doklady.</p>';
 }
 </script>
 </body>

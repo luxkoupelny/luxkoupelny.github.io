@@ -189,7 +189,7 @@
     <div class="horni">
       <div class="nadpis"><img class="logo" src="logo.png" alt="LUX Koupelny"></div>
       <div class="akce">
-        <button type="button" class="odesBtn" id="odesBtn" title="Nastavení: upozornění, odesílatelé a zkratky">⚙️ Nastavení</button>
+        <button type="button" class="odesBtn" id="odesBtn" title="Nastavení: upozornění a zkratky">⚙️ Nastavení</button>
         <a class="tlacitko vedlejsi male" id="slozka" target="_blank" hidden>📁 Složka na Disku</a>
         <button class="tlacitko vedlejsi male" id="exportBtn" title="Soubor XML pro POHODU: Soubor → Datová komunikace → XML import/export">⬇ Export do POHODY</button>
         <button class="tlacitko hlavni male" id="obnovit">↻ Obnovit</button>
@@ -278,9 +278,9 @@
     <div id="z-odesilatele" hidden>
       <h2 style="margin:4px 0 6px;font-size:1.05rem">⚙️ Nastavení</h2>
       <div class="skupina" id="upozorneni" style="margin:0 0 18px"></div>
-      <h3 style="margin:0 0 6px;font-size:.98rem">Odesílatelé a zkratky</h3>
-      <p class="rada" style="margin-top:0">Kdo smí posílat doklady. Napište jméno a e-mail a klepněte na <b>Přidat a poslat odkaz</b>: člověku hned přijde e-mail s odkazem a návodem. Novou školu nebo firmu založí správce.<br>
-        Do políček <b>zkratka</b> můžete napsat krátký název účetní jednotky nebo osoby (např. ZŠ Lib, LUX). U dokladů se pak ukáže místo celého jména.</p>
+      <h3 style="margin:0 0 6px;font-size:.98rem">Zkratky</h3>
+      <p class="rada" style="margin-top:0">Krátký název firmy nebo osoby (např. LUX, JN), u dokladů se ukáže místo celého jména. Uloží se sám.<br>
+        Odesílatele přidává a odebírá Kolja v aplikaci LUX BIG BOSS (Zakázky a lidé), nebo Vít v LUX ADMIN.</p>
       <div id="odesilatele"></div>
       <details class="plocha" id="plocha" style="margin-top:14px;font-size:.88rem"></details>
     </div>
@@ -333,7 +333,7 @@ if (!p.s || !p.u) {
   $('razeni').value = localStorage.getItem('lux_razeni') || 'prijato-';
   $('razeni').addEventListener('input', () => { localStorage.setItem('lux_razeni', $('razeni').value); vykresli(); });
   $('kdo').addEventListener('input', () => { $('kdo').dataset.vybrano = $('kdo').value; vykresli(); });
-  // Odesílatelé: správa lidí, ne doklady → tlačítko nahoře u účetní jednotky; druhé klepnutí vrátí na doklady
+  // Nastavení (upozornění, zkratky): tlačítko nahoře; druhé klepnutí vrátí na doklady
   $('odesBtn').onclick = () => {
     if ($('odesBtn').classList.contains('aktivni')) { document.querySelector('[data-zalozka="' + rezim + '"]').click(); return; }
     document.querySelectorAll('[data-zalozka]').forEach(x => x.classList.remove('aktivni'));
@@ -863,8 +863,7 @@ function vykresliJednotku() {
   const sel = $('kdo');
   if (sel.dataset.vybrano === undefined) sel.dataset.vybrano = '';   // po otevření vždy Všechny
   const vybrany = sel.dataset.vybrano;
-  // Jen organizace (školy, firmy), ne lidé – staré záznamy ze dřívější verze (člověk místo organizace) se nenabízejí
-  const org = (data.organizace || []).filter(o => !jeClovek(o));
+  const org = data.organizace || [];
   const jmena = org.map(o => o.jmeno).sort((a, b) => a.localeCompare(b, 'cs'));
   // Jen jedna jednotka (LUX): přepínač nemá smysl, schová se
   jednaJednotka = jmena.length <= 1;
@@ -876,14 +875,9 @@ function vykresliJednotku() {
   const o = org.find(x => x.jmeno === platny);
   sel.title = o && o.nazev ? o.nazev : '';
 }
-/** Záznam ze starší verze, kde řádek byl člověk (jméno a příjmení), ne organizace (stejné pravidlo jako v LUX ADMIN). */
-function jeClovek(o) {
-  return !(o.osoby || []).length && /^\S+ \S+$/.test(o.jmeno) && !/^IČO /.test(o.jmeno) && !/škol|firma|s\.r\.o|a\.s\.|obec|město|spol|^(ZŠ|MŠ|SŠ|ZUŠ|ŠJ|DDM|ŠD)\s/i.test(o.jmeno) &&
-    !(o.nazev && o.nazev.toLowerCase() !== o.jmeno.toLowerCase() && /škol|organizace|s\.r\.o|a\.s\.|spol|obec|město|ústav|družstvo/i.test(o.nazev));
-}
 let jednaJednotka = false;
 const jednotka = () => $('kdo').value;
-/** Zkratky, které si účetní nastaví v Odesílatelích (jinak plný název / jméno). */
+/** Zkratky, které si účetní nastaví v Nastavení (jinak plný název / jméno). */
 function zkOrg(jmeno) { const z = data.zkratky, o = (data.organizace || []).find(x => x.jmeno === jmeno); return (z && o && z.o[o.k]) || jmeno; }
 /** Zkratka osoby patří osobě v konkrétní organizaci (stejné jméno v jiné organizaci = jiný člověk). */
 function zkOsoba(jmeno, orgJmeno) {
@@ -931,54 +925,29 @@ function vykresliOznameni() {
     : '<p class="rada">Zatím nebyl odeslán žádný e-mail.</p>';
 }
 
-const rozepsano = {};
-const ulozeneZk = new Set();   // právě uložené zkratky → na chvíli zelené ✓   // rozepsaný formulář (jméno, e-mail) přežije obnovení seznamu
+const ulozeneZk = new Set();   // právě uložené zkratky → na chvíli zelené ✓
 function vykresliOdesilatele() {
   vykresliUpozorneni();
   const box = $('odesilatele');
   if (document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // nepřepisovat při psaní
-  const org = data.organizace && data.organizace.filter(o => !jeClovek(o) && (!jednotka() || o.jmeno === jednotka()));
+  const org = data.organizace && data.organizace.filter(o => !jednotka() || o.jmeno === jednotka());
   if (!org) { box.innerHTML = '<p class="rada">Server běží na starší verzi – je potřeba do Apps Scriptu vložit nové soubory (správce).</p>'; return; }
   box.innerHTML = org.length ? '' : '<p class="rada">Zatím žádná organizace. Založí ji správce.</p>';
   org.forEach(o => {
     const s = document.createElement('div'); s.className = 'skupina';
-    const r = rozepsano[o.k] || {};
     const zk = data.zkratky || { o: {}, p: {} };
     const zkPole = (typ, klic, hodnota) => '<input type="text" data-zk="' + typ + '" data-klic="' + esc(klic) + '" value="' + esc(hodnota || '') + '" maxlength="15" placeholder="zkratka" title="Zkratka, která se ukáže u dokladů" style="width:90px;padding:4px 6px;border:1px solid #d0d7de;border-radius:6px;font:inherit;font-size:.82rem">';
     const zkPopis = (typ, klic, hodnota) => data.zkratky ? '<label style="display:inline-flex;gap:5px;align-items:center;font-size:.78rem;color:#666">zkratka ' + zkPole(typ, klic, hodnota) +
       (ulozeneZk.has(typ + klic) ? '<span data-zkstav style="color:#1a7f37;font-weight:600">✓ uloženo</span>' : '<span data-zkstav></span>') + '</label>' : '';
-    const pole = 'flex:2;min-width:160px;padding:6px 8px;border:1px solid #d0d7de;border-radius:7px;font:inherit';
     s.innerHTML =
       // Účetní jednotka: název, pod ním její zkratka
-      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b style="font-size:1.05rem">🏫 ' + esc(o.jmeno) + '</b>' + zkPopis('o', o.k, zk.o[o.k]) +
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b style="font-size:1.05rem">🏢 ' + esc(o.jmeno) + '</b>' + zkPopis('o', o.k, zk.o[o.k]) +
         (o.aktivni ? '' : ' <small style="color:#b3261e">vypnutá – posílání nefunguje, napište správci</small>') + '</div>' +
       '<div style="font-size:.8rem;color:#666;margin:6px 0 2px">Odesílatelé za ' + esc(o.jmeno) + '</div>' +
-      (o.osoby.length ? o.osoby.map((x, i) => '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 0 4px 12px;border-bottom:1px solid #eee">' +
+      (o.osoby.length ? o.osoby.map(x => '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 0 4px 12px;border-bottom:1px solid #eee">' +
         '<span style="min-width:180px">👤 <b>' + esc(x.jmeno) + '</b>' + (x.email ? ' <small style="color:#666">· ' + esc(x.email) + '</small>' : ' <small style="color:#b3261e">· bez e-mailu</small>') + '</span>' +
-        zkPopis('p', o.k + '|' + x.jmeno, zk.p[o.k + '|' + x.jmeno] || (jedinecne(x.jmeno) ? zk.p[x.jmeno] : '')) + '<span style="flex:1"></span>' +
-        (x.odeslano ? '<small style="color:#1e7d32;white-space:nowrap" title="Odkaz s návodem odeslán ' + esc(x.odeslano) + '">✓ ' + esc(x.odeslano) + '</small>' : '') +
-        (x.email && o.aktivni ? '<button class="tlacitko vedlejsi male" style="margin:0" data-znovu="' + i + '">✉️ Poslat odkaz znovu</button>' : '') +
-        '<button class="tlacitko vedlejsi male" style="margin:0;color:#b3261e" data-odebrat="' + i + '">✕ Odebrat</button></div>').join('')
-        : '<p class="rada" style="margin:2px 0 2px 12px">Zatím nikdo.</p>') +
-      (o.aktivni ? '<div style="margin-top:10px;padding:8px 10px;background:#f6f8fa;border-radius:8px">' +
-        '<div style="font-size:.85rem;margin-bottom:6px">➕ Přidat nového odesílatele do <b>' + esc(o.jmeno) + '</b></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        '<input type="text" data-jmeno placeholder="Jméno Příjmení" value="' + esc(r.jmeno || '') + '" style="' + pole + '">' +
-        '<input type="email" inputmode="email" data-email placeholder="E-mail" value="' + esc(r.email || '') + '" style="' + pole + '">' +
-        '<button class="tlacitko zlate male" style="margin:0" data-pridat>Přidat a poslat odkaz</button></div></div>' : '');
-    const j = s.querySelector('[data-jmeno]'), m = s.querySelector('[data-email]');
-    if (j) [j, m].forEach(x => x.oninput = () => { rozepsano[o.k] = { jmeno: j.value, email: m.value }; });
-    const pridat = s.querySelector('[data-pridat]');
-    if (pridat) pridat.onclick = async ev => {
-      const jmeno = j.value.replace(/\s+/g, ' ').trim(), email = m.value.trim();
-      if (!/^[\p{L}][\p{L}'’.-]+(?: +[\p{L}][\p{L}'’.-]+)+$/u.test(jmeno)) return chybaOd('Napište jméno i příjmení, např. Jana Nováková.');
-      if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(email)) return chybaOd('Napište celý e-mail, např. jana.novakova@seznam.cz.');
-      if (o.osoby.some(x => x.jmeno.toLowerCase() === jmeno.toLowerCase())) return chybaOd(jmeno + ' už v seznamu je. Odkaz pošlete tlačítkem „Poslat odkaz znovu“.');
-      ev.target.textContent = 'Posílám…';
-      delete rozepsano[o.k]; j.blur(); m.blur();
-      if (await volej('ucetni_osoba_pridat', { k: o.k, jmeno, email }, ev.target)) toast('Přidáno. Odkaz s návodem odešel na ' + email);
-      else { rozepsano[o.k] = { jmeno, email }; vykresliOdesilatele(); $('zprava').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    };
+        zkPopis('p', o.k + '|' + x.jmeno, zk.p[o.k + '|' + x.jmeno] || (jedinecne(x.jmeno) ? zk.p[x.jmeno] : '')) + '</div>').join('')
+        : '<p class="rada" style="margin:2px 0 2px 12px">Zatím nikdo.</p>');
     // Zkratka se uloží sama po odchodu z políčka (nebo Enter), pak na chvíli zelené ✓ uloženo
     s.querySelectorAll('[data-zk]').forEach(inp => {
       const st = inp.parentElement.querySelector('[data-zkstav]');
@@ -997,15 +966,6 @@ function vykresliOdesilatele() {
       inp.oninput = () => { st.textContent = ''; };
       inp.onkeydown = ev => { if (ev.key === 'Enter') uloz(); };
       inp.onchange = uloz;
-    });
-    s.querySelectorAll('[data-znovu]').forEach(b => b.onclick = async ev => {
-      const x = o.osoby[b.dataset.znovu];
-      if (await volej('ucetni_poslat_odkaz', { k: o.k, jmeno: x.jmeno }, ev.target)) toast('Odkaz odeslán na ' + x.email);
-    });
-    s.querySelectorAll('[data-odebrat]').forEach(b => b.onclick = async ev => {
-      const x = o.osoby[b.dataset.odebrat], t = ev.target;
-      if (!t.dataset.potvrdit) { t.dataset.potvrdit = '1'; t.textContent = 'Opravdu odebrat? Klepněte znovu'; setTimeout(() => { delete t.dataset.potvrdit; t.textContent = '✕ Odebrat'; }, 4000); return; }
-      if (await volej('ucetni_osoba_odebrat', { k: o.k, jmeno: x.jmeno }, t)) toast(x.jmeno + ' odebrán(a)');
     });
     box.append(s);
   });
@@ -1095,7 +1055,7 @@ function radekPlatby(d, po) {
   el.onclick = e => { if (!e.target.closest('button, a, input, select, .uprava')) nahled(d, false); };
   na('nahled', () => nahled(d, false));
   na('qr', () => qrPlatba(d));
-  na('nepotvrzeno', ev => volej('ucetni_zrusit_potvrzeni', { id: d.doklad }, ev.target).then(ok => ok && toast('Potvrzení zrušeno – klientovi se platba znovu nabízí')));
+  na('nepotvrzeno', ev => volej('ucetni_zrusit_potvrzeni', { id: d.doklad }, ev.target).then(ok => ok && toast('Potvrzení zrušeno – Koljovi se platba znovu nabízí')));
   na('upravit', () => { if (otevrene.has(d.doklad)) otevrene.delete(d.doklad); else otevrene.add(d.doklad); vykresli(); });
   if (otevrene.has(d.doklad)) el.append(formularUpravy(d));
   return el;
@@ -1198,7 +1158,7 @@ function formularZavazku(x) {
   return f;
 }
 
-// kontrolaUctu() je ve spolecne.js (používá i stránka K zaplacení)
+// kontrolaUctu() je v ucty.js (používá i stránka K zaplacení)
 
 /** Účet → IBAN (český tvar [předčíslí-]číslo/banka se převede, IBAN zůstane), jinak ''. */
 function qrUcet(ucet) {
@@ -1385,20 +1345,6 @@ async function stahnoutExport(tlacitko) {
   } else toast('Staženo');
 }
 
-function exportCsv() {
-  const h = ['Doklad', 'Přijato', 'Odesílatel', 'Odeslal(a)', 'Zakázka', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO', 'Číslo dokladu', 'Var. symbol',
-    'Popis', 'Částka vč. DPH', 'Měna', 'Úhrada', 'Upozornění', 'Kontrola', 'Oznámeno', 'Zaúčtováno', 'Poznámka odesílatele', 'Poznámka účetní', 'Odkaz'];
-  const bunka = v => { const s = String(v == null ? '' : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const radky = vyber.map(d => { const z = d.z || {};
-    return [d.doklad, dt(d.den) + ' ' + d.cas, d.kdo, d.posila || '', nazevZakazky(d), DRUH[z.druh] || '', dt(z.datum), dt(z.splatnost), z.dodavatel, z.ico, z.cislo, z.vs, z.popis,
-      typeof z.castka === 'number' ? String(z.castka).replace('.', ',') : '', z.mena, z.uhrada, z.upozorneni, z.kontrola ? 'Schváleno k proplacení ' + dt(z.kontrolaDne) : z.vraceno ? 'Vráceno ' + dt(z.kontrolaDne) : '',
-      dt(z.oznameno), dt(z.zauctovano), d.pozn, z.poznUcetni, d.url]; });
-  const csv = '﻿' + [h].concat(radky).map(r => r.map(bunka).join(';')).join('\r\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'doklady-' + new Date().toISOString().slice(0, 10) + '.csv';
-  document.body.append(a); a.click(); a.remove();
-}
 </script>
 </body>
 </html>

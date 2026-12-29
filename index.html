@@ -101,7 +101,7 @@ let maxMb = 25;
 let koncept = null;          // rozpracovaný doklad
 const doklady = [];          // odeslané doklady (fronta): {uid, stav, stranky, poznamka, cislo, text, nazev}
 let poradi = 0, bezi = 0, primeOk = true, primeChyby = 0, overeno = null;
-let zmenaKdo = false, novyKdo = false, osoby = [], kdoVPameti = '';   // kdo posílá (osoba napárovaná ke škole)
+let zmenaKdo = false, novyKdo = false, osoby = [], kdoVPameti = '';   // kdo posílá (osoba napárovaná k organizaci)
 let zakazky = null;          // { seznam: [{id, nazev, lide}], vse: [jména] } – zakázky organizace ze serveru
 const KLIC_ZAK = 'lux-zakazka-' + p.k;   // naposledy vybraná zakázka (dělníci bývají na jedné zakázce víc dní)
 const BEZ = { id: 'bez', nazev: 'Bez zakázky (režie, nářadí, palivo…)' };
@@ -211,7 +211,7 @@ function ulozKdo() {
   if (!platneJmeno(t)) { zprava('chyba', 'Napište jméno i příjmení, např. Jana Nováková.'); return; }
   const email = document.getElementById('kdoEmail').value.trim();
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { zprava('chyba', 'E-mail není celý (chybí @ a doména), nebo ho nechte prázdný.'); return; }
-  // Napárovat ke škole (bez signálu se přidá s prvním dokladem)
+  // Napárovat k organizaci (bez signálu se přidá s prvním dokladem)
   if (!osoby.some(x => x.toLowerCase() === t.toLowerCase())) osoby.push(t);
   api(p, { akce: 'pridat_osobu', k: p.k, jmeno: t, email }).then(d => { if (d && d.osoby) osoby = d.osoby; }).catch(() => {});
   document.getElementById('kdoJmeno').value = ''; document.getElementById('kdoEmail').value = '';

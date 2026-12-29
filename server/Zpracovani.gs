@@ -1,5 +1,5 @@
-// VERZE 2026-12-29 12:53 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-29 12:53';
+// VERZE 2026-12-29 15:20 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-29 15:20';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -116,7 +116,7 @@ async function zpracovatDoklady() {
 
 /**
  * Spustit JEDNOU z editoru po nahrání tohoto souboru: povolí oprávnění (e-maily, časovače),
- * založí listy Doklady, Položky, Oznámení a Měsíce. Klíč Gemini se pak vkládá ve Správě.
+ * založí listy Doklady, Položky, Oznámení a Měsíce. Klíč Gemini se pak vkládá v LUX ADMIN.
  */
 function povolitZpracovani() {
   const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
@@ -128,7 +128,7 @@ function povolitZpracovani() {
     Logger.log(chyba ? 'KLÍČ GEMINI NEFUNGUJE: ' + chyba : 'Klíč Gemini funguje.');
     zalozCasovace_(); Logger.log('Časovače běží.');
   }
-  else Logger.log('Hotovo. Teď vložte klíč Gemini ve Správě → Nastavení.');
+  else Logger.log('Hotovo. Teď vložte klíč Gemini v LUX ADMIN → Nastavení.');
 }
 
 function jePravidelny_(t) {
@@ -751,7 +751,7 @@ function prohodRoleOdpadu_(v, org) {
   return true;
 }
 
-/** Organizace (škola) odesílatele podle jména, nebo null. */
+/** Organizace odesílatele podle jména, nebo null. */
 function organizaceOdesilatele_(ss, jmeno) {
   const sh = ss.getSheetByName(LIST_ODESILATELE);
   if (!sh || sh.getLastRow() < 2 || sh.getMaxColumns() < OD.ORG_DIC) return null;
@@ -1460,7 +1460,7 @@ function vratitDoklad_(p) {
   const kdo = String(r[DK.KDO - 1]);
   const od = odesilatelDokladu_(ss, r);
   const email = od.email;
-  if (!email && od.vSeznamu) throw new Error('Odesílatel ' + od.jmeno + ' nemá vyplněný e-mail. V ⚙️ Nastavení ho odeberte a přidejte znovu i s e-mailem, potom doklad vraťte.');
+  if (!email && od.vSeznamu) throw new Error('Odesílatel ' + od.jmeno + ' nemá vyplněný e-mail. Doplní ho Kolja v LUX BIG BOSS → Zakázky a lidé (poslat odkaz), potom doklad vraťte.');
   const tz = Session.getScriptTimeZone();
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const prilohy = [];
