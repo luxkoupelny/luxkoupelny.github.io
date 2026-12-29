@@ -1,12 +1,11 @@
-// VERZE 2026-12-24 11:28 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-24 11:28';
+// VERZE 2026-12-29 15:20 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-29 15:20';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
  * Prvotní nastavení a API pro aplikaci „LUX ADMIN“.
  * Účetní pracuje jen v aplikaci na ploše, tabulku ani editor nepotřebuje.
  * Tabulka slouží jako úložiště dat (listy Odesílatelé a Příjem).
- * Přehled všech souborů: 00 SOUBORY LENKA.md
  */
 
 // Adresa aplikací na GitHub Pages (index.html = Odesílání, sprava.html = LUX ADMIN)
@@ -25,7 +24,7 @@ const LIST_PRIJEM = 'Příjem';
 
 // Sloupce listu Odesílatelé
 // Odesílatel = firma/organizace s vlastním odkazem. Pozná se jen podle odkazu (ne podle e-mailu).
-// ORG_* = organizace (škola), na kterou musí být doklady vystavené – kontrola odběratele na dokladech.
+// ORG_* = organizace, na kterou musí být doklady vystavené – kontrola odběratele na dokladech.
 const OD = { JMENO: 1, AKTIVNI: 2, ODKAZ: 3, SLOZKA: 4, POSLEDNI: 5, POCET: 6, POZNAMKA: 7, KOD: 8, EMAIL: 9,
   ORG_ICO: 10, ORG_NAZEV: 11, ORG_ADRESA: 12, ORG_DIC: 13, OSOBY: 14 };
 const OD_HLAVICKA = ['Jméno odesílatele', 'Aktivní', 'Osobní odkaz', 'Složka na Disku',
@@ -85,119 +84,8 @@ function nastavit() {
 // https://raw.githubusercontent.com/luxkoupelny/luxkoupelny.github.io/main/server/<soubor>.gs
 // vložit do editoru, uložit, Implementovat → Spravovat implementace → ✎ → Nová verze.
 // ============================================================================
-/** Samoaktualizace zrušena (11. 12. 2026) – server se aktualizuje ručním vložením souborů.
- *  Starý 15minutový časovač, pokud existuje, se při prvním spuštění sám smaže. */
-function kontrolaAktualizace() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kontrolaAktualizace').forEach(t => ScriptApp.deleteTrigger(t));
-}
-
 // ============================================================================
-// RESET PŘED OSTRÝM PROVOZEM – spustit z editoru: vybrat „resetVse“ → Spustit
-// Smaže všechny doklady (soubory do koše Disku, obnovitelné 30 dní), vyprázdní listy
-// Příjem, Doklady, Položky, Měsíce, Oznámení a číslování začne znovu od D00001.
-// Ponechá odesílatele (jejich odkazy dál fungují), nastavení, klíč Gemini a odkaz účetní.
-// ============================================================================
-function resetVse() {
-  const v = vynulujData_(false);
-  Logger.log('Hotovo. Do koše přesunuto souborů: ' + v.soubory + '. Listy vyprázdněny, další doklad bude D00001.');
-  Logger.log('Organizace, odesílatelé, jejich odkazy, klíč Gemini a odkaz účetní zůstaly.');
-}
-
-/**
- * Vynulování pro ostrý provoz: doklady (soubory na Disku do koše) a listy Příjem, Doklady, Položky, Měsíce, Oznámení.
- * vcetneOrganizaci = smaže i organizace a odesílatele (jejich odkazy přestanou fungovat) a zkratky.
- * Zůstane vždy: klíč Gemini, odkaz účetní, odkaz LUX ADMIN, složka pro doklady, max. velikost.
- */
-function vynulujData_(vcetneOrganizaci) {
-  const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30 * 1000);
-  try {
-    let soubory = 0;
-    const vysyp = (slozka, smazatSlozky) => {
-      const f = slozka.getFiles();
-      while (f.hasNext()) { const x = f.next(); if (x.getId() !== ss.getId()) { x.setTrashed(true); soubory++; } }
-      const s = slozka.getFolders();
-      while (s.hasNext()) { const p = s.next(); vysyp(p, smazatSlozky); if (smazatSlozky) p.setTrashed(true); }
-    };
-    vysyp(korenovaSlozka_(), vcetneOrganizaci);
-    ['Příjem', 'Doklady', 'Položky', 'Měsíce', 'Oznámení'].forEach(n => {
-      const sh = ss.getSheetByName(n);
-      if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getMaxColumns()).clearContent();
-    });
-    const od = ss.getSheetByName(LIST_ODESILATELE);
-    const props = PropertiesService.getScriptProperties();
-    if (od && od.getLastRow() > 1) {
-      if (vcetneOrganizaci) {
-        od.getRange(2, 1, od.getLastRow() - 1, od.getMaxColumns()).clearContent();
-        props.deleteProperty('ZKRATKY');
-      } else {
-        od.getRange(2, OD.POSLEDNI, od.getLastRow() - 1, 1).clearContent();
-        od.getRange(2, OD.POCET, od.getLastRow() - 1, 1).setValue(0);
-      }
-    }
-    ['POSLEDNI_DOKLAD', 'AI_POSLEDNI_CHYBA', 'UPOZ_POSLEDNI'].forEach(k => props.deleteProperty(k));
-    return { soubory };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/**
- * JEDNORÁZOVĚ z Apps Scriptu (vybrat funkci rozhoditUkazku → Spustit):
- * rozdělí doklady náhodně mezi aktivní organizace s IČO a jejich osoby, pro předvedení.
- */
-function rozhoditUkazku() {
-  const pocet = rozhoditDokladyUkazka_(listOdesilatelu_());
-  Logger.log('Hotovo. Rozděleno dokladů: ' + pocet + '. V aplikaci LUX Účetní dejte ↻ Obnovit.');
-}
-
-/**
- * Ukázka: rozdělí existující doklady náhodně mezi organizace (s IČO, aktivní) a jejich osoby.
- * Soubory na Disku zůstávají, kde jsou; mění se jen list Doklady (Odesílatel, Odeslal(a)).
- * Upozornění na jiného odběratele se u přeřazených dokladů smažou (doklad byl původně jiné organizace).
- */
-function rozhoditDokladyUkazka_(sh) {
-  const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
-  const orgs = organizaceProUcetni_(sh).filter(o => o.aktivni && o.ico);
-  if (!orgs.length) throw new Error('Nejsou žádné aktivní organizace s IČO.');
-  const dk = ss.getSheetByName(LIST_DOKLADY);
-  if (!dk || dk.getLastRow() < 2) throw new Error('Zatím nejsou žádné doklady.');
-  const n = dk.getLastRow() - 1;
-  const rozsah = dk.getRange(2, 1, n, Math.max(dk.getLastColumn(), DK.POSILA));
-  const radky = rozsah.getValues();
-  const nahodne = a => a[Math.floor(Math.random() * a.length)];
-  const pocty = {};
-  let pocet = 0;
-  radky.forEach(r => {
-    if (!String(r[DK.DOKLAD - 1]).trim()) return;
-    const o = nahodne(orgs);
-    r[DK.KDO - 1] = o.jmeno;
-    r[DK.POSILA - 1] = o.osoby.length ? nahodne(o.osoby).jmeno : '';
-    const texty = String(r[DK.UPOZORNENI - 1] || '').split('; ').filter(Boolean);
-    const zbyle = texty.filter(t => !/odběratel/i.test(t));
-    if (zbyle.length !== texty.length) {
-      const z = Number(r[DK.ZAVAZNOST - 1]) || 0;
-      const bylaCervena = texty.some(t => /jiné IČO odběratele/.test(t));
-      r[DK.UPOZORNENI - 1] = zbyle.join('; ');
-      r[DK.ZAVAZNOST - 1] = !zbyle.length ? 0 : (z === 2 && bylaCervena && r[DK.KONTROLA - 1] !== 'Vráceno' ? 1 : z);
-    }
-    pocty[o.jmeno] = (pocty[o.jmeno] || 0) + 1;
-    pocet++;
-  });
-  rozsah.setValues(radky);
-  // počty dokladů u organizací
-  const vse = sh.getRange(2, 1, sh.getLastRow() - 1, OD.POCET).getValues();
-  vse.forEach((r, i) => {
-    const j = String(r[OD.JMENO - 1]).trim();
-    if (j && orgs.some(o => o.jmeno === j)) sh.getRange(i + 2, OD.POCET).setValue(pocty[j] || 0);
-  });
-  prepocitejMesice_(ss);
-  return pocet;
-}
-
-// ============================================================================
-// API APLIKACE SPRÁVA (volá Api.gs → doPost)
+// API APLIKACE LUX ADMIN (volá Prijem.gs → doPost)
 // ============================================================================
 function apiSprava_(p) {
   const props = PropertiesService.getScriptProperties();
@@ -254,17 +142,6 @@ function apiSprava_(p) {
       prejmenujOrganizaci_(sh, r, jmeno);
       return prehled_(sh);
     }
-    case 'sprava_prevest': {
-      // Záznam ze staré verze byl člověk: stane se z něj organizace a on jejím odesílatelem
-      const r = radekPodleKodu_(sh, p.k);
-      const nazev = String(p.nazev || '').trim().slice(0, 80);
-      if (!nazev) throw new Error('Zadejte název organizace.');
-      const clovek = String(sh.getRange(r, OD.JMENO).getValue()).trim();
-      const email = String(sh.getRange(r, OD.EMAIL).getValue()).split(/[\s,;]+/).filter(Boolean)[0] || '';
-      prejmenujOrganizaci_(sh, r, nazev);
-      if (platneJmenoOsoby_(clovek)) pridejOsobu_(sh, r, clovek, email);
-      return prehled_(sh);
-    }
     case 'sprava_osoba_pridat': {
       const r = radekPodleKodu_(sh, p.k);
       const jmeno = String(p.jmeno || '').replace(/\s+/g, ' ').trim();
@@ -308,7 +185,7 @@ function apiSprava_(p) {
       return prehled_(sh);
     }
     case 'sprava_organizace': {
-      // Organizace (škola), na kterou mají být doklady odesílatele vystavené.
+      // Organizace, na kterou mají být doklady odesílatele vystavené.
       // ares = true: název a sídlo se načtou z registru ARES; jinak se uloží, jak je zadáno ručně.
       const r = radekPodleKodu_(sh, p.k);
       hlavickaOdesilatelu_(sh);
@@ -347,11 +224,6 @@ function apiSprava_(p) {
       props.setProperty('MAX_MB', String(mb));
       return prehled_(sh);
     }
-    case 'sprava_vynulovat': {
-      if (String(p.potvrzeni || '').trim().toUpperCase() !== 'VYNULOVAT') throw new Error('Pro potvrzení napište do políčka slovo VYNULOVAT.');
-      const v = vynulujData_(p.vcetneOrganizaci === true);
-      return Object.assign(prehled_(sh), { hlaska: 'Vynulováno. Do koše přesunuto souborů: ' + v.soubory + '. Další doklad bude D00001.' });
-    }
     default: throw new Error('Neznámá akce.');
   }
 }
@@ -388,23 +260,13 @@ function prehled_(sh) {
       });
     });
   }
-  const pr = sh.getParent().getSheetByName(LIST_PRIJEM);
-  const doklady = [];
-  if (pr.getLastRow() > 1) {
-    const od = Math.max(2, pr.getLastRow() - 29);
-    pr.getRange(od, 1, pr.getLastRow() - od + 1, PR_HLAVICKA.length).getValues().reverse().forEach(r => doklady.push({
-      cas: r[PR.CAS - 1] ? Utilities.formatDate(new Date(r[PR.CAS - 1]), tz, 'd.M. H:mm') : '',
-      kdo: r[PR.KDO - 1], posila: String(r[PR.POSILA - 1] || ''), nazev: r[PR.NAZEV - 1], stran: r[PR.STRAN - 1], url: r[PR.SOUBOR - 1],
-      stav: r[PR.STAV - 1] || 'Hotovo',
-    }));
-  }
   let slozka = null;
   try { const f = korenovaSlozka_(); slozka = { nazev: f.getName(), url: f.getUrl() }; } catch (e) { /* chybí */ }
   let klient = null;
   try { klient = stavKlienta_(); } catch (e) { /* Platby.gs ještě není vložený */ }
   let zakazky = '';
   try { zakazky = typeof odkazZakazek_ === 'function' ? odkazZakazek_() : ''; } catch (e) { /* Zakazky.gs ještě není vložený */ }
-  return { odesilatele, doklady, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ai: stavAi_(), verze: verzeServeru_(), klient, zakazky };
+  return { odesilatele, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ai: stavAi_(), verze: verzeServeru_(), klient, zakazky };
 }
 
 /** Ruční závazky a potvrzení klienta pro záložku Platby (bez Platby.gs prázdné). */
@@ -475,40 +337,6 @@ function apiUcetni_(p) {
       try { neniDuplicita_(p); } finally { lock.releaseLock(); }
       break;
     }
-    case 'ucetni_osoba_pridat': {
-      // Účetní přidá člověka do organizace a hned mu e-mailem pošle odkaz s návodem
-      const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
-      try {
-        const sh = listOdesilatelu_();
-        const r = radekPodleKodu_(sh, p.k);
-        const jmeno = String(p.jmeno || '').replace(/\s+/g, ' ').trim();
-        if (!platneJmenoOsoby_(jmeno)) throw new Error('Zadejte jméno i příjmení, např. Jana Nováková.');
-        const email = emaily_(p.email).split(', ')[0] || '';
-        if (!email) throw new Error('Zadejte e-mail, odkaz s návodem přijde na něj.');
-        posliOdkazOsobe_(sh, r, jmeno, email);   // nejdřív e-mail: když neodejde, nic se nepřidá
-        pridejOsobu_(sh, r, jmeno, email);
-      } finally { lock.releaseLock(); }
-      break;
-    }
-    case 'ucetni_poslat_odkaz': {
-      const sh = listOdesilatelu_();
-      const r = radekPodleKodu_(sh, p.k);
-      const o = nactiOsoby_(sh, r).find(x => x.jmeno === String(p.jmeno || '').trim());
-      if (!o) throw new Error('Odesílatel nenalezen. Klepněte na ↻ Obnovit.');
-      if (!o.email) throw new Error('U ' + o.jmeno + ' chybí e-mail. Odeberte ho a přidejte znovu i s e-mailem.');
-      posliOdkazOsobe_(sh, r, o.jmeno, o.email);
-      break;
-    }
-    case 'ucetni_osoba_odebrat': {
-      const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
-      try {
-        const sh = listOdesilatelu_();
-        const r = radekPodleKodu_(sh, p.k);
-        const jmeno = String(p.jmeno || '').trim();
-        ulozOsoby_(sh, r, nactiOsoby_(sh, r).filter(x => x.jmeno !== jmeno));
-      } finally { lock.releaseLock(); }
-      break;
-    }
     case 'ucetni_zkratka': {
       // Zkratky, které si účetní nastaví pro účetní jednotky (o, podle kódu) a osoby (p, „kód organizace|jméno“) – jen pro zobrazení
       const props = PropertiesService.getScriptProperties();
@@ -572,8 +400,8 @@ function prehledUcetni_() {
   const sh = ss.getSheetByName(LIST_ODESILATELE);
   const emaily = emailyOdesilatelu_(ss);
   const zakazky = typeof nazvyZakazek_ === 'function' ? nazvyZakazek_(ss) : {};   // Zakazky.gs: ID → název
-  return { doklady, zakazky, slozka, mesice: mesicniSouhrn_(ss), oznameni: historieOznameni_(ss), emaily: Object.keys(emaily),
-    ai: !!prop_('GEMINI_KLIC', true), tabulka: sh ? ss.getUrl() : '', organizace: organizaceProUcetni_(sh), zkratky: zkratky_(), upozorneni: upozorneni_(),
+  return { doklady, zakazky, slozka, oznameni: historieOznameni_(ss), emaily: Object.keys(emaily),
+    ai: !!prop_('GEMINI_KLIC', true), organizace: organizaceProUcetni_(sh), zkratky: zkratky_(), upozorneni: upozorneni_(),
     server: { duplicity: prop_('DUPLICITY_STAV', true) || '' }, ...platbyProUcetni_(ss) };
 }
 
@@ -618,7 +446,7 @@ function organizaceProUcetni_(sh) {
 }
 
 /** E-mail odesílateli: osobní odkaz (jméno už předvyplněné) a návod, jak doklady posílat. Zapíše se do listu Oznámení. */
-/** Podpis e-mailů: PODPIS_DOKLADY (zpracování dokladů, výchozí Dalibor), PODPIS_PLATBY (platby, výchozí Víťa). Nastavuje se v LUX ADMIN → Nastavení → Platby pro klienta. */
+/** Podpis e-mailů: PODPIS_DOKLADY (zpracování dokladů, výchozí Dalibor), PODPIS_PLATBY (platby, výchozí Víťa). Napevno v kódu; ve vlastnostech skriptu lze přepsat. */
 function podpis_(klic, vychozi) {
   return PropertiesService.getScriptProperties().getProperty(klic) || vychozi;
 }

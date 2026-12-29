@@ -1,5 +1,5 @@
-// VERZE 2026-12-24 11:28 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_ZAKAZKY = '2026-12-24 11:28';
+// VERZE 2026-12-29 15:20 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZAKAZKY = '2026-12-29 15:20';
 /**
  * LUX Koupelny – Zakazky.gs
  * ----------------------------------------------------------------------------
@@ -247,7 +247,7 @@ function odkazRozcestniku_() {
 
 function spravaZakazky_(p) {
   const email = PropertiesService.getScriptProperties().getProperty('KLIENT_EMAIL');
-  if (!email) throw new Error('Nejdřív uložte e-mail Kolji (Nastavení → Platby k úhradě – Kolja).');
+  if (!email) throw new Error('Nejdřív uložte e-mail Kolji (LUX ADMIN → Nastavení → Aplikace LUX BIG BOSS – Kolja).');
   if (p.akce === 'sprava_zakazky_rozcestnik') {
     const odkaz = odkazRozcestniku_();
     if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do LUX ADMIN.');
@@ -262,16 +262,5 @@ function spravaZakazky_(p) {
       body: 'Ahoj Koljo,\nvšechno máš teď v jedné aplikaci LUX BIG BOSS: ' + odkaz + '\nIkona na plochu: Safari → Sdílet → Přidat na plochu.\n\nDíky\nVíťa', name: 'LUX Koupelny' });
     return { hlaska: 'Odkaz na aplikaci LUX BIG BOSS odeslán na ' + email + '.' };
   }
-  if (p.akce !== 'sprava_zakazky_odkaz') throw new Error('Neznámá akce.');
-  const odkaz = odkazZakazek_();
-  if (!odkaz) throw new Error('Chybí adresa aplikace (/exec) – přihlaste se znovu do LUX ADMIN.');
-  const html = '<div style="font-family:Arial,sans-serif;color:#13253d;max-width:600px">' +
-    '<p>Ahoj Koljo,</p><p>tady je odkaz na stránku <b>Zakázky</b>. Založíš si v ní zakázky (pojmenuj je podle lokality) a zaškrtneš, kdo na které pracuje. ' +
-    'Každý odesílatel pak v aplikaci LUX Doklady uvidí jen svoje zakázky a u každého dokladu vybere, ke které patří. Ty vidíš všechny.</p>' +
-    '<p><a href="' + odkaz + '" style="background:#13253d;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Otevřít Zakázky</a></p>' +
-    '<p><b>Nejlépe v počítači</b> (Chrome nebo Edge). Ikonou <b>Instalovat</b> vpravo v adresním řádku si ji uložíš jako aplikaci.</p>' +
-    '<p>Odkaz je jen pro Tebe, nikomu ho prosím nepřeposílej.</p><p>Díky<br>Víťa</p></div>';
-  MailApp.sendEmail({ to: email, subject: 'Zakázky – kdo na čem pracuje', htmlBody: html,
-    body: 'Ahoj Koljo,\ntady je odkaz na stránku Zakázky (nejlépe v počítači): ' + odkaz + '\n\nDíky\nVíťa', name: 'LUX Koupelny' });
-  return { hlaska: 'Odkaz na Zakázky odeslán na ' + email + '.' };
+  throw new Error('Neznámá akce.');
 }
