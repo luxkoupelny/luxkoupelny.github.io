@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 23:05 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-21 23:05';
+// VERZE 2026-12-29 12:42 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-29 12:42';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -30,6 +30,7 @@ const DK = {
   // Plátce DPH: rozpis DPH podle sazeb, účet dodavatele (QR platba), úhrada (z výpisů)
   DUZP: 33, DIC: 34, ZAKLAD21: 35, DPH21: 36, ZAKLAD12: 37, DPH12: 38, ZAKLAD0: 39, UCET: 40, ZAPLACENO: 41, PLATBA: 42,
   PDP: 43,   // přenesená daňová povinnost (§ 92e): sazba, kterou daň přizná odběratel (21 / 12), jinak prázdné
+  NEPLATCE: 44,   // dodavatel není plátce DPH: jak se to ví ('na dokladu', 'ARES', 'ručně'), jinak prázdné
 };
 const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO',
   'Číslo dokladu', 'Var. symbol', 'Popis', 'Částka vč. DPH', 'Měna', 'Úhrada', 'Čitelnost', 'Upozornění', 'Kontrola',
@@ -37,7 +38,7 @@ const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu
   'Poznámka účetní', 'Stav zpracování', 'Pokusy', 'Závažnost', 'Zaúčtováno', 'Otisk souboru', 'Není duplicita',
   'Odběratel na dokladu', 'IČO odběratele', 'Odeslal(a)',
   'DUZP', 'DIČ dodavatele', 'Základ 21 %', 'DPH 21 %', 'Základ 12 %', 'DPH 12 %', 'Bez DPH (0 %, osvobozeno)', 'Účet dodavatele',
-  'Zaplaceno', 'Úhrada podle výpisu', 'PDP – sazba samovyměření'];
+  'Zaplaceno', 'Úhrada podle výpisu', 'PDP – sazba samovyměření', 'Neplátce DPH'];
 const DRUHY = { hotovost: 'Hotovost', karta: 'Platba kartou', faktura: 'Faktura', predpis: 'Předpis', jine: 'Jiné' };
 /** Zaplaceno na místě (hotově nebo kartou): neschvaluje se, jen zaúčtuje. */
 const naMiste_ = druh => druh === 'hotovost' || druh === 'karta';
@@ -226,6 +227,8 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   r[DK.OTISK - 1] = v.otisk;
   const org = organizaceOdesilatele_(ss, r[DK.KDO - 1]);
   prohodRoleOdpadu_(v, org);
+  const neplatce = zjistiNeplatce_(v);
+  if (neplatce) { v.jeNeplatce = true; v.pdp = false; v.dph = []; }   // neplátce DPH neúčtuje, rozpis ani PDP nemá
   const kontroly = kontrolaDokladu_(v, data, radek - 2, org);
   const prev = String(r[DK.UPOZORNENI - 1] || '');
   if (prev && prev.indexOf('Nezpracováno') !== 0) kontroly.texty.unshift(prev);
@@ -273,6 +276,8 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   const roz = pdp ? Object.assign(rozpisDph_([]), { z0: typeof v.castka === 'number' ? v.castka : '' }) : rozpisDph_(v.dph);
   const kontrolaDph = pdp || roz.jina ? { texty: [], problem: false } : kontrolaRozpisuDph_(roz, v.castka, v.mena);   // případně doplní chybějící DPH do roz
   [[DK.ZAKLAD21, roz.z21], [DK.DPH21, roz.d21], [DK.ZAKLAD12, roz.z12], [DK.DPH12, roz.d12], [DK.ZAKLAD0, roz.z0]].forEach(([sl, h]) => nastav(sl, h));
+  nastav(DK.NEPLATCE, neplatce);
+  if (neplatce) srovnejNeplatce_(radekData);
   nastav(DK.UCET, ucetDodavatele_(v.ucet, v.iban));
   // Účet z faktury s chybným kontrolním součtem nebo neznámou bankou = ověřit (AI mohla špatně přečíst číslice)
   const ku = kontrolaUctu_(radekData[DK.UCET - 1]);
@@ -337,6 +342,8 @@ function textZaokrouhleni_(castka, soucet, mena) {
   const kod = menaKod_(mena);
   return 'Zaokrouhlení ' + (rozdil < 0 ? '−' : '+') + castkaText_(Math.abs(rozdil)) + ' ' + (kod === 'CZK' ? 'Kč' : kod);
 }
+/** Výstrahy, které mají smysl jen u plátce DPH. */
+const RE_JEN_PLATCE = /^(Sazba DPH |Chybí sazba a výše DPH$|Chybí datum zdanitelného plnění)/;
 /** Texty, které jsou jen poznámka (ℹ️), ne výstraha. */
 const RE_JEN_POZNAMKA = /^(AI: |Zaokrouhlení )/;
 
@@ -382,6 +389,68 @@ function kontrolaRozpisuDph_(o, castka, mena) {
   return v;
 }
 
+// ============================================================================
+// NEPLÁTCE DPH
+// ============================================================================
+/** Je na dokladu vyčíslená DPH? (nenulová daň, nebo základ v sazbě 21/12 %, který není celou částkou) */
+function maDph_(dph, castka) {
+  const radky = (dph || []).filter(x => x && typeof x.sazba === 'number');
+  if (radky.some(x => typeof x.dan === 'number' && x.dan)) return true;
+  if (!radky.some(x => x.sazba > 0 && x.zaklad)) return false;
+  const zaklad = radky.reduce((a, x) => a + (Number(x.zaklad) || 0), 0);
+  return typeof castka !== 'number' || Math.abs(zaklad - castka) > TOLERANCE_ZAOKROUHLENI + 0.001;
+}
+
+/**
+ * Pozná dodavatele, který není plátce DPH. Vrací, podle čeho ('na dokladu' / 'ARES'), nebo ''.
+ * Doklad s vyčíslenou DPH se za doklad neplátce nepovažuje nikdy. Napsané „Neplátce DPH“ má přednost, jinak rozhodne registr ARES.
+ * Když ARES neodpoví nebo IČO chybí, zůstane běžný režim (opraví se ručně v Opravit údaje → Režim DPH).
+ */
+function zjistiNeplatce_(v) {
+  if (maDph_(v.dph, v.castka)) return '';
+  if (v.neplatce === true) return 'na dokladu';
+  if (v.pdp === true) return '';
+  return stavyDphAres_([v.ico])[icoZTextu_(v.ico)] === 'neplatce' ? 'ARES' : '';
+}
+
+/** Registrace k DPH podle ARES: { IČO: 'neplatce' | 'platce' | 'nejasne' }; IČO, u kterého ARES neodpověděl, ve výsledku chybí. */
+function stavyDphAres_(seznam) {
+  const cache = CacheService.getScriptCache(), vysledek = {};
+  const ica = seznam.map(icoZTextu_).filter((x, i, a) => x && icoPlatne_(x) && a.indexOf(x) === i);
+  const chybi = ica.filter(ico => { const c = cache.get('dph_' + ico); if (c) vysledek[ico] = c; return !c; });
+  for (let i = 0; i < chybi.length; i += 20) {
+    const davka = chybi.slice(i, i + 20);
+    let odpovedi;
+    try {
+      odpovedi = UrlFetchApp.fetchAll(davka.map(ico => ({ url: 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/' + ico,
+        muteHttpExceptions: true, headers: { Accept: 'application/json' } })));
+    } catch (e) { break; }   // ARES nejde kontaktovat
+    odpovedi.forEach((o, k) => {
+      const kod = o.getResponseCode();
+      let stav = '';
+      if (kod === 404) stav = 'nejasne';   // IČO v registru není – nejspíš špatně přečtené
+      else if (kod === 200) {
+        try { stav = stavDphZAres_(JSON.parse(o.getContentText())); } catch (e) { /* nečitelná odpověď */ }
+      }
+      if (stav) { vysledek[davka[k]] = stav; cache.put('dph_' + davka[k], stav, 21600); }
+    });
+  }
+  return vysledek;
+}
+
+/** Zaniklá registrace nebo členství ve skupině DPH = nejasné (v době dokladu mohl být plátce). */
+function stavDphZAres_(j) {
+  const stav = String((j.seznamRegistraci || {}).stavZdrojeDph || '');
+  if (stav === 'AKTIVNI') return 'platce';
+  return stav === 'NEEXISTUJICI' && !j.dic && !j.dicSkDph ? 'neplatce' : 'nejasne';
+}
+
+/** Řádek dokladu od neplátce: žádná PDP ani sazby, celá částka je bez DPH. */
+function srovnejNeplatce_(r) {
+  [DK.PDP, DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12].forEach(c => { r[c - 1] = ''; });
+  r[DK.ZAKLAD0 - 1] = typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : '';
+}
+
 /** Rozpis DPH je úplný a sedí na částku → částky jsou ověřené a součet položek (např. ceny před slevou) už nic neříká. */
 function rozpisSedi_(o, castka) {
   return typeof castka === 'number' && !o.jina && [o.z21, o.z12, o.z0].some(x => typeof x === 'number') && !kontrolaRozpisuDph_(o, castka).problem;
@@ -389,6 +458,11 @@ function rozpisSedi_(o, castka) {
 
 /** Znovu zkontroluje rozpis DPH uloženého dokladu (po opravě částky, po změně pravidel) a upraví jeho upozornění. */
 function prekontrolujDphRadku_(r) {
+  if (r[DK.NEPLATCE - 1]) {   // neplátce: DPH se nekontroluje
+    const text = String(r[DK.UPOZORNENI - 1] || '');
+    if (!/^Vyřešeno: /.test(text)) r[DK.UPOZORNENI - 1] = text.split('; ').filter(t => t && !RE_UPOZORNENI_DPH.test(t) && !RE_JEN_PLATCE.test(t)).join('; ');
+    return;
+  }
   if (r[DK.PDP - 1] || /Sazba DPH .* – ověřit/.test(String(r[DK.UPOZORNENI - 1] || ''))) return;
   const o = { z21: r[DK.ZAKLAD21 - 1], d21: r[DK.DPH21 - 1], z12: r[DK.ZAKLAD12 - 1], d12: r[DK.DPH12 - 1], z0: r[DK.ZAKLAD0 - 1] };
   const k = kontrolaRozpisuDph_(o, r[DK.CASTKA - 1], r[DK.MENA - 1]);
@@ -454,6 +528,7 @@ const AI_POKYN = [
   'pdp = true, když je doklad v režimu přenesené daňové povinnosti (tuzemský reverse charge, § 92a–92e zákona o DPH, typicky stavební a montážní práce):',
   'na dokladu je např. „daň odvede zákazník“, „přenesená daňová povinnost“, „režim přenesení daňové povinnosti“, „§ 92e“, „reverse charge“ a DPH na něm není vyčíslena.',
   'U PDP: castka = částka k úhradě (bez DPH), dph = prázdné pole, pdp_sazba = sazba DPH, kterou má odběratel přiznat, jen když je na dokladu uvedená (21 nebo 12), jinak null.',
+  'neplatce = true, jen když je na dokladu napsáno, že DODAVATEL není plátce DPH (např. „Neplátce DPH“, „Nejsem plátce DPH“, „Nejsme plátci DPH“, „Dodavatel není plátcem DPH“), jinak false. Neodvozuj to jen z toho, že DPH chybí.',
   'ucet = číslo bankovního účtu dodavatele pro úhradu v českém tvaru (např. 19-2000145399/0800 nebo 2000145399/0800), iban = IBAN, jen když jsou uvedené.',
   'druh: "hotovost" = paragon, účtenka nebo pokladní doklad zaplacený na místě HOTOVĚ;',
   '"karta" = paragon, účtenka nebo doklad zaplacený PLATEBNÍ KARTOU (na dokladu je např. „platba kartou“, „karta“, VISA, Mastercard, Maestro, maskované číslo karty ****1234, výpis z terminálu, Apple/Google Pay, online platba kartou);',
@@ -501,7 +576,7 @@ const AI_SCHEMA = {
     dph: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
       sazba: { type: 'NUMBER' }, zaklad: { type: 'NUMBER', nullable: true }, dan: { type: 'NUMBER', nullable: true } }, required: ['sazba', 'zaklad', 'dan'] } },
     ucet: { type: 'STRING' }, iban: { type: 'STRING' },
-    pdp: { type: 'BOOLEAN' }, pdp_sazba: { type: 'NUMBER', nullable: true },
+    neplatce: { type: 'BOOLEAN' }, pdp: { type: 'BOOLEAN' }, pdp_sazba: { type: 'NUMBER', nullable: true },
     castka: { type: 'NUMBER', nullable: true }, mena: { type: 'STRING' },
     uhrada: { type: 'STRING', enum: ['hotove', 'kartou', 'prevodem', 'neuvedeno'] },
     polozky: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
@@ -516,7 +591,7 @@ const AI_SCHEMA = {
   },
   required: ['druh', 'datum', 'dodavatel', 'castka', 'citelnost', 'jistota', 'stranky'],
   propertyOrdering: ['vyber_hotovosti', 'prijemka_odpadu', 'druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
-    'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'dph', 'pdp', 'pdp_sazba', 'ucet', 'iban', 'podpis',
+    'odberatel', 'odberatel_ico', 'odberatel_adresa', 'cislo', 'vs', 'popis', 'castka', 'mena', 'uhrada', 'dph_uvedeno', 'neplatce', 'dph', 'pdp', 'pdp_sazba', 'ucet', 'iban', 'podpis',
     'polozky', 'citelnost', 'jistota', 'problem', 'pocet_dokladu', 'stranky'],
 };
 
@@ -650,7 +725,7 @@ function kontrolaNalezitosti_(v, org, cervena, oranzova) {
   if (!String(v.cislo || '').trim()) oranzova('Chybí číslo dokladu');
   if (!String(v.popis || '').trim() && !(v.polozky || []).length) oranzova('Chybí předmět plnění (co se dodává)');
   // Plátce DPH (uvádí DIČ): daňový doklad musí mít DUZP a sazbu/výši DPH
-  if (v.druh === 'faktura' && /^[A-Z]{2}\d{8,10}$/.test(String(v.dodavatel_dic || '').replace(/\s/g, '').toUpperCase())) {
+  if (v.druh === 'faktura' && !v.jeNeplatce && /^[A-Z]{2}\d{8,10}$/.test(String(v.dodavatel_dic || '').replace(/\s/g, '').toUpperCase())) {
     if (!datumZTextu_(v.duzp)) oranzova('Chybí datum zdanitelného plnění (DUZP)');
     if (v.dph_uvedeno === false && v.pdp !== true) oranzova('Chybí sazba a výše DPH');
   }
@@ -1008,15 +1083,18 @@ function opravDoklad_(p) {
   }
   if (p.dodavatel !== undefined) r[DK.DODAVATEL - 1] = String(p.dodavatel).slice(0, 120);
   if (p.pdp !== undefined) {
-    const sazba = Number(p.pdp);
+    const sazba = Number(p.pdp), byl = r[DK.NEPLATCE - 1];
+    r[DK.NEPLATCE - 1] = p.pdp === 'N' ? byl || 'ručně' : '';
+    if (byl && p.pdp !== 'N') r[DK.ZAKLAD0 - 1] = '';   // už není neplátce, rozpis zadá účetní
     r[DK.PDP - 1] = sazba === 21 || sazba === 12 ? sazba : '';
     if (r[DK.PDP - 1]) {   // PDP: celá částka je základ, bez rozpisu DPH dodavatele
       [DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12].forEach(c => { r[c - 1] = ''; });
       r[DK.ZAKLAD0 - 1] = typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : '';
     }
   }
-  // Rozpis DPH zadaný ručně: [{ sazba: 21 | 12 | 0, zaklad, dan }]; u přenesené daňové povinnosti se nepoužije
-  if (Array.isArray(p.dph) && !r[DK.PDP - 1]) {
+  if (r[DK.NEPLATCE - 1]) srovnejNeplatce_(r);
+  // Rozpis DPH zadaný ručně: [{ sazba: 21 | 12 | 0, zaklad, dan }]; u přenesené daňové povinnosti a neplátce se nepoužije
+  if (Array.isArray(p.dph) && !r[DK.PDP - 1] && !r[DK.NEPLATCE - 1]) {
     p.dph.forEach(x => { if (!x || [21, 12, 0].indexOf(x.sazba) < 0) throw new Error('Neplatná sazba DPH.'); });
     const o = rozpisDph_(p.dph);
     [[DK.ZAKLAD21, o.z21], [DK.DPH21, o.d21], [DK.ZAKLAD12, o.z12], [DK.DPH12, o.d12], [DK.ZAKLAD0, o.z0]].forEach(([c, h]) => { r[c - 1] = h; });
@@ -1167,7 +1245,7 @@ function dokladyProPrehled_(ss) {
       duzp: fd(r[DK.DUZP - 1]), dic: String(r[DK.DIC - 1] || ''), ucet: String(r[DK.UCET - 1] || ''),
       dph: [DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12, DK.ZAKLAD0].map(c => typeof r[c - 1] === 'number' ? r[c - 1] : null),
       zaplaceno: fd(r[DK.ZAPLACENO - 1]), platba: String(r[DK.PLATBA - 1] || ''),
-      pdp: typeof r[DK.PDP - 1] === 'number' ? r[DK.PDP - 1] : null,
+      pdp: typeof r[DK.PDP - 1] === 'number' ? r[DK.PDP - 1] : null, neplatce: String(r[DK.NEPLATCE - 1] || ''),
     };
   });
   return m;
@@ -1501,7 +1579,7 @@ function smazatDoklady_(doklady, podminka) {
 function migrace_(ss) {
   const props = PropertiesService.getScriptProperties();
   const verze = Number(props.getProperty('MIGRACE') || 0);
-  if (verze >= 9) return;
+  if (verze >= 10) return;
   const dk = pripravListDoklady_(ss);
   if (verze < 1 && dk.getLastRow() > 1) {
     const rozsah = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length);
@@ -1615,4 +1693,32 @@ function migrace_(ss) {
     if (zmena) mesiceZastarale_();
   }
   props.setProperty('MIGRACE', '9');
+  // 10: neplátci DPH – u nezaúčtovaných dokladů bez vyčíslené DPH podle registru ARES
+  const cache = CacheService.getScriptCache();
+  if (cache.get('neplatci_pozdeji')) return;
+  if (dk.getLastRow() > 1) {
+    const data = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
+    const kandidati = data.map((r, i) => ({ r, i })).filter(({ r }) => String(r[DK.STAV - 1]) === 'Hotovo' && !r[DK.ZAUCTOVANO - 1] && !r[DK.PDP - 1] && !r[DK.NEPLATCE - 1] &&
+      icoPlatne_(icoZTextu_(r[DK.ICO - 1])) &&
+      !/Sazba DPH .* – ověřit/.test(String(r[DK.UPOZORNENI - 1])) &&
+      !maDph_([{ sazba: 21, zaklad: r[DK.ZAKLAD21 - 1], dan: r[DK.DPH21 - 1] }, { sazba: 12, zaklad: r[DK.ZAKLAD12 - 1], dan: r[DK.DPH12 - 1] }, { sazba: 0, zaklad: r[DK.ZAKLAD0 - 1] }], r[DK.CASTKA - 1]));
+    const stavy = stavyDphAres_(kandidati.map(({ r }) => r[DK.ICO - 1]));
+    let zmena = false, bezOdpovedi = false;
+    kandidati.forEach(({ r, i }) => {
+      const stav = stavy[icoZTextu_(r[DK.ICO - 1])];
+      if (!stav) bezOdpovedi = true;
+      if (stav !== 'neplatce') return;
+      const pred = r.slice();
+      r[DK.NEPLATCE - 1] = 'ARES';
+      srovnejNeplatce_(r);
+      prekontrolujDphRadku_(r);
+      if (String(r[DK.UPOZORNENI - 1]) !== String(pred[DK.UPOZORNENI - 1]) && r[DK.KONTROLA - 1] !== 'Vráceno') prepocitejUpozorneni_(r, {});
+      [DK.NEPLATCE, DK.PDP, DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12, DK.ZAKLAD0, DK.UPOZORNENI, DK.ZAVAZNOST]
+        .forEach(c => { if (r[c - 1] !== pred[c - 1]) dk.getRange(i + 2, c).setValue(r[c - 1]); });
+      zmena = true;
+    });
+    if (zmena) mesiceZastarale_();
+    if (bezOdpovedi) { cache.put('neplatci_pozdeji', '1', 3600); return; }   // ARES neodpověděl, zkusí se za hodinu
+  }
+  props.setProperty('MIGRACE', '10');
 }
