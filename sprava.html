@@ -118,23 +118,16 @@
       <button class="tlacitko vedlejsi male" id="ucetniNovy">Nový odkaz (starý přestane fungovat)</button>
       </section>
       <section class="blok osoba">
-      <h2>Platby k úhradě – Kolja</h2>
-      <p class="rada" style="margin-top:0">Stránka <b>K zaplacení</b> s QR kódy. Přehled chodí Koljovi e-mailem každé pondělí ráno a 3 dny před splatností, podepsaný Víťa.</p>
+      <h2>Aplikace LUX BIG BOSS – Kolja</h2>
+      <p class="rada" style="margin-top:0">Jedna aplikace a jeden odkaz pro Kolju (telefon i počítač): <b>Poslat doklad</b>, <b>Zaplatit</b> a <b>Zakázky a lidé</b>. Přehled plateb mu navíc chodí e-mailem každé pondělí ráno a 3 dny před splatností, podepsaný Víťa.</p>
       <label class="pole">E-mail Kolji
         <span class="vedle"><input type="email" id="klientEmail" placeholder="E-mail" autocomplete="off"><button class="tlacitko vedlejsi male" id="klientUlozit" style="margin:0">Uložit</button></span></label>
       <p class="kdo" id="klientStav"></p>
-      <button class="tlacitko zlate" id="klientPoslat">📤 Poslat odkaz Koljovi</button>
-      <button class="tlacitko vedlejsi male" id="klientPrehled">Poslat přehled plateb hned</button>
-      <button class="tlacitko vedlejsi male" id="klientKopirovat">Kopírovat odkaz</button>
-      <button class="tlacitko vedlejsi male" id="klientNovy">Nový odkaz (starý přestane fungovat)</button>
-      </section>
-      <section class="blok osoba">
-      <h2>Aplikace LUX BIG BOSS – Kolja</h2>
-      <p class="rada" style="margin-top:0">Jedna aplikace pro Kolju (telefon i počítač) s dlaždicemi <b>Poslat doklad</b>, <b>Zaplatit</b> a <b>Zakázky a lidé</b>. Odkaz přijde na e-mail Kolji výše; „Nový odkaz“ u plateb zneplatní i tento. Staré odkazy na K zaplacení a Zakázky (i týdenní e-mail s platbami) teď otevřou tuto aplikaci.</p>
-      <button class="tlacitko zlate" id="luxPoslat">📤 Poslat Koljovi odkaz na aplikaci LUX BIG BOSS</button>
+      <button class="tlacitko zlate" id="luxPoslat">📤 Poslat Koljovi odkaz na LUX BIG BOSS</button>
       <button class="tlacitko vedlejsi male" id="luxKopirovat">Kopírovat odkaz</button>
-      <a class="tlacitko vedlejsi male" id="luxOtevrit" target="_blank" rel="noopener">Otevřít aplikaci LUX BIG BOSS</a>
-      <button class="tlacitko vedlejsi male" id="zakazkyPoslat" hidden></button><button id="zakazkyKopirovat" hidden></button><a id="zakazkyOtevrit" hidden></a>
+      <a class="tlacitko vedlejsi male" id="luxOtevrit" target="_blank" rel="noopener">Otevřít aplikaci</a>
+      <button class="tlacitko vedlejsi male" id="klientPrehled">Poslat přehled plateb hned</button>
+      <button class="tlacitko vedlejsi male" id="klientNovy">Nový odkaz (starý přestane fungovat)</button>
       </section>
       <section class="blok">
       <h2>Max. velikost jednoho souboru (MB)</h2>
@@ -285,13 +278,9 @@ if (!p.s || !p.a) {
   };
   $('klientUlozit').onclick = ev => { const b = ev.target; volej('sprava_klient_email', { email: $('klientEmail').value.trim() }, b).then(hlaskaKlient).then(ok => {
     if (!ok) return; b.textContent = '✓ uloženo'; setTimeout(() => { b.textContent = 'Uložit'; }, 3000); }); };
-  $('klientPoslat').onclick = ev => volej('sprava_klient_odkaz', {}, ev.target).then(hlaskaKlient);
   $('klientPrehled').onclick = ev => volej('sprava_klient_prehled', {}, ev.target).then(hlaskaKlient);
-  $('klientKopirovat').onclick = ev => data && data.klient && kopiruj(data.klient.odkaz, ev.target);
-  $('zakazkyPoslat').onclick = ev => volej('sprava_zakazky_odkaz', {}, ev.target).then(hlaskaKlient);
   $('luxPoslat').onclick = ev => volej('sprava_zakazky_rozcestnik', {}, ev.target).then(hlaskaKlient);
   $('luxKopirovat').onclick = ev => data && data.zakazky && kopiruj(data.zakazky.replace('zakazky.html?', 'lux.html?'), ev.target);
-  $('zakazkyKopirovat').onclick = ev => data && data.zakazky && kopiruj(data.zakazky, ev.target);
   const kn = $('klientNovy');
   kn.onclick = () => {
     if (!kn.dataset.potvrdit) {
@@ -360,11 +349,7 @@ function vykresli() {
     if (document.activeElement !== $('klientEmail')) $('klientEmail').value = kl.email || '';
     $('klientStav').textContent = kl.email ? 'Přehled chodí na ' + kl.email + (kl.posledni ? ' · naposledy odesláno ' + kl.posledni : ' · zatím neodešel') : 'E-mail klienta není vyplněný, přehled nechodí.';
   }
-  ['klientPoslat', 'klientPrehled'].forEach(id => { $(id).disabled = !(kl && kl.email); });
-  $('klientKopirovat').disabled = !(kl && kl.odkaz);
-  $('zakazkyPoslat').disabled = !(kl && kl.email && data.zakazky);
-  $('zakazkyKopirovat').disabled = !data.zakazky;
-  $('zakazkyOtevrit').hidden = true;
+  $('klientPrehled').disabled = !(kl && kl.email);
   $('luxPoslat').disabled = !(kl && kl.email && data.zakazky);
   $('luxKopirovat').disabled = !data.zakazky;
   $('luxOtevrit').hidden = !data.zakazky; if (data.zakazky) $('luxOtevrit').href = data.zakazky.replace('zakazky.html?', 'lux.html?');
