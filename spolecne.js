@@ -56,6 +56,17 @@ function pripojManifest(soubor, odkaz) {
 let instalace = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalace = e; document.dispatchEvent(new Event('lze-instalovat')); });
 
+/** Instalace do počítače – názvy přesně podle českého Chromu 159 (ověřeno 29.12.2026). Na našich stránkách nabízí „Instalovat aplikaci <název>“,
+ *  po instalaci „Otevřít v aplikaci <název>“ a událost beforeinstallprompt (zlaté tlačítko) už nepřijde. */
+function krokyPc() {
+  const m = document.querySelector('meta[name="apple-mobile-web-app-title"]'), nazev = esc(m ? m.content : document.title);
+  return ['<b>Chrome:</b> vpravo v adresním řádku klepněte na <b>Instalovat</b> a potvrďte <b>Instalovat</b>.',
+    'Není tam? Vpravo nahoře <b>⋮</b> → <b>Odeslat, uložit a sdílet</b> (někdy jen <b>Uložit a sdílet</b>) → <b>Instalovat aplikaci ' + nazev + '…</b>',
+    'Je tam místo toho <b>Otevřít v aplikaci</b>? Pak už je aplikace v počítači nainstalovaná a klepnutím se otevře.',
+    '<b>Edge:</b> vpravo nahoře <b>…</b> → <b>Další nástroje</b> → <b>Aplikace</b> → <b>Nainstalovat tento web jako aplikaci</b>.',
+    'V anonymním okně instalace nejde. Hotovou aplikaci najdete v nabídce Start.'];
+}
+
 /** Návod „Přidat na plochu“ podle telefonu. box = <details>, odkaz = adresa k zkopírování. */
 /** obe = vždy návod pro telefon i počítač (aktuální zařízení první, označené). */
 function navodPlocha(box, odkaz, klicSkryti, tykat, obe) {
@@ -72,26 +83,24 @@ function navodPlocha(box, odkaz, klicSkryti, tykat, obe) {
     kroky = ['Otevřete odkaz v <b>Safari</b>.', 'Dole klepněte na <b>Sdílet</b> (čtvereček se šipkou ⬆️).',
       'Zvolte <b>Přidat na plochu</b> → <b>Přidat</b>.'];
   } else if (!/Mobi|Android/.test(ua)) {
-    kroky = ['V <b>Chrome</b> nebo <b>Edge</b> klepněte vpravo v adresním řádku na ikonu <b>Instalovat</b> (počítač se šipkou / ⊕).',
-      'Nebo menu <b>⋮</b> → <b>Uložit a sdílet</b> → <b>Instalovat stránku jako aplikaci</b> (v Edge: <b>Aplikace → Nainstalovat</b>).',
-      'Aplikace pak bude v nabídce Start a na liště jako samostatné okno.'];
+    kroky = krokyPc();
   } else if (/SamsungBrowser/.test(ua)) {
     kroky = ['Dole klepněte na <b>☰ Menu</b>.', 'Zvolte <b>Přidat stránku do</b> → <b>Domovská obrazovka</b>.'];
   } else {
     kroky = ['Vpravo nahoře klepněte na <b>⋮</b>.', 'Zvolte <b>Přidat na plochu</b> nebo <b>Instalovat aplikaci</b>.'];
   }
-  if (tykat) kroky = kroky.map(k => k.replace('máte', 'máš').replace('Zkopírujte', 'Zkopíruj').replace('Otevřete', 'Otevři').replace('vložte', 'vlož')
-    .replace('pokračujte', 'pokračuj').replace('klepněte', 'klepni').replace('Klepněte', 'Klepni').replace('Zvolte', 'Zvol'));
+  const tyk = k => tykat ? [['máte', 'máš'], ['Zkopírujte', 'Zkopíruj'], ['Otevřete', 'Otevři'], ['vložte', 'vlož'], ['pokračujte', 'pokračuj'], ['klepněte', 'klepni'],
+    ['Klepněte', 'Klepni'], ['Zvolte', 'Zvol'], ['potvrďte', 'potvrď'], ['najdete', 'najdeš']].reduce((x, [a, b]) => x.replaceAll(a, b), k) : k;
+  kroky = kroky.map(tyk);
   let obsah = '<ol>' + kroky.map(k => '<li>' + k + '</li>').join('') + '</ol>';
   if (obe && !vestaveny) {
-    const t = k => tykat ? k.replace('Otevřete', 'Otevři').replace(/klepněte/g, 'klepni').replace(/Klepněte/g, 'Klepni').replace(/Zvolte/g, 'Zvol') : k;
     const tady = jeIos ? 'iphone' : /Mobi|Android/.test(ua) ? 'android' : 'pc';
     const skupiny = [
       ['iphone', 'iPhone (Safari)', ['Otevřete odkaz v <b>Safari</b>.', 'Dole klepněte na <b>Sdílet</b> (čtvereček se šipkou ⬆️).', 'Zvolte <b>Přidat na plochu</b> → <b>Přidat</b>.']],
       ['android', 'Telefon s Androidem (Chrome)', ['Vpravo nahoře klepněte na <b>⋮</b>.', 'Zvolte <b>Přidat na plochu</b> nebo <b>Instalovat aplikaci</b>.']],
-      ['pc', 'Počítač (Chrome, Edge)', ['V adresním řádku vpravo klepněte na ikonu <b>Instalovat</b> (⊕), nebo menu <b>⋮</b> → <b>Uložit a sdílet</b> → <b>Instalovat stránku jako aplikaci</b>.']]
+      ['pc', 'Počítač (Chrome, Edge)', krokyPc()]
     ].sort((a, b) => (b[0] === tady) - (a[0] === tady));
-    obsah = skupiny.map(g => '<p style="margin:10px 0 2px"><b>' + g[1] + '</b>' + (g[0] === tady ? ' – ' + (tykat ? 'tvoje' : 'vaše') + ' zařízení' : '') + '</p><ol>' + g[2].map(k => '<li>' + t(k) + '</li>').join('') + '</ol>').join('');
+    obsah = skupiny.map(g => '<p style="margin:10px 0 2px"><b>' + g[1] + '</b>' + (g[0] === tady ? ' – ' + (tykat ? 'tvoje' : 'vaše') + ' zařízení' : '') + '</p><ol>' + g[2].map(k => '<li>' + tyk(k) + '</li>').join('') + '</ol>').join('');
   }
   box.innerHTML = '<summary>📲 ' + (obe ? 'Přidat na plochu telefonu nebo počítače' : /Mobi|Android/.test(ua) ? 'Přidat na plochu telefonu' : 'Nainstalovat jako aplikaci do počítače') + '</summary>' +
     '<button type="button" class="tlacitko zlate" data-instalovat hidden>📲 Nainstalovat na plochu</button>' +
