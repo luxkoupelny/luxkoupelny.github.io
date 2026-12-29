@@ -1,5 +1,5 @@
-// VERZE 2026-12-29 12:42 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-29 12:42';
+// VERZE 2026-12-29 12:49 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-29 12:49';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -1425,6 +1425,30 @@ function radekDokladu_(dk, doklad) {
   return i + 2;
 }
 
+/**
+ * Komu patří vrácený doklad: jen člověk, který ho poslal (sloupec Posílá), nikdy ostatní z organizace.
+ * Když odesílatel e-mail nemá nebo není známý, použije se jen společná adresa organizace (nepatří žádnému z lidí).
+ */
+function odesilatelDokladu_(ss, r) {
+  const kdo = String(r[DK.KDO - 1]).trim();
+  const jmeno = String(r[DK.POSILA - 1] || '').replace(/\s+/g, ' ').trim();
+  const v = { jmeno, email: '', odkaz: '', vSeznamu: false };
+  const sh = ss.getSheetByName(LIST_ODESILATELE);
+  if (!sh || sh.getLastRow() < 2) return v;
+  const org = sh.getRange(2, 1, sh.getLastRow() - 1, OD.OSOBY).getValues().find(x => String(x[OD.JMENO - 1]).trim() === kdo);
+  if (!org) return v;
+  const osoby = nactiOsobyZTextu_(org[OD.OSOBY - 1]);
+  const osoba = jmeno ? osoby.find(o => o.jmeno.toLowerCase() === jmeno.toLowerCase()) : null;
+  const lidi = osoby.map(o => o.email.toLowerCase()).filter(Boolean);
+  const spolecne = String(org[OD.EMAIL - 1] || '').split(/[\s,;]+/)
+    .filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x) && lidi.indexOf(x.toLowerCase()) < 0);
+  v.vSeznamu = !!osoba;
+  v.email = (osoba && osoba.email) || spolecne.join(', ');
+  const zaklad = org[OD.AKTIVNI - 1] === true ? odkazOdesilatele_(org[OD.KOD - 1]) : '';   // vypnuté organizaci by odkaz nefungoval
+  if (zaklad) v.odkaz = zaklad + (osoba ? '&j=' + encodeURIComponent(osoba.jmeno) : '');
+  return v;
+}
+
 /** Účetní vrátí nečitelný / nesmyslný doklad odesílateli: e-mail s důvodem a dokladem v příloze. */
 function vratitDoklad_(p) {
   const duvod = String(p.duvod || '').trim().slice(0, 500);
@@ -1434,8 +1458,9 @@ function vratitDoklad_(p) {
   const radek = radekDokladu_(dk, p.doklad);
   const r = dk.getRange(radek, 1, 1, DK_HLAVICKA.length).getValues()[0];
   const kdo = String(r[DK.KDO - 1]);
-  const email = emailyOdesilatelu_(ss)[kdo];
-  if (!email) throw new Error('Odesílatel „' + kdo + '“ nemá e-mail. Doplní ho správce ve Správě (Více…).');
+  const od = odesilatelDokladu_(ss, r);
+  const email = od.email;
+  if (!email && od.vSeznamu) throw new Error('Odesílatel ' + od.jmeno + ' nemá vyplněný e-mail. V ⚙️ Nastavení ho odeberte a přidejte znovu i s e-mailem, potom doklad vraťte.');
   const tz = Session.getScriptTimeZone();
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const prilohy = [];
@@ -1448,16 +1473,17 @@ function vratitDoklad_(p) {
     '<p><b>vracím Ti doklad ' + esc(r[DK.DOKLAD - 1]) + '</b>' + (kdy ? ' (odeslaný ' + kdy + ')' : '') + ' ke kontrole.</p>' +
     '<p style="background:#fde9c8;padding:10px;border-radius:6px"><b>Důvod:</b> ' + esc(duvod) + '</p>' +
     (r[DK.DODAVATEL - 1] || typeof r[DK.CASTKA - 1] === 'number' ? '<p>' + esc(r[DK.DODAVATEL - 1]) + (typeof r[DK.CASTKA - 1] === 'number' ? ' · ' + r[DK.CASTKA - 1] + ' Kč' : '') + '</p>' : '') +
-    '<p>' + (prilohy.length ? 'Doklad je v příloze. ' : '') + 'Prosím pošli ho znovu (čitelně) přes aplikaci Doklady LUX, nebo napiš na <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p>' +
+    '<p>' + (prilohy.length ? 'Doklad je v příloze. ' : '') + 'Prosím pošli ho znovu (čitelně) přes aplikaci LUX Doklady, nebo napiš na <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</p>' +
+    (od.odkaz ? '<p style="margin:22px 0"><a href="' + esc(od.odkaz) + '" style="background:#ba9344;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:bold;display:inline-block">📷 Otevřít aplikaci LUX Doklady</a></p>' : '') +
     '<p>Díky<br>' + esc(podpis_('PODPIS_DOKLADY', 'Dalibor')) + '</p>' +
-    '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace Doklady LUX.</p></div>';
-  MailApp.sendEmail({ to: email, subject: 'Vrácený doklad ' + r[DK.DOKLAD - 1] + ' – ' + duvod.slice(0, 60), htmlBody: html,
+    '<p style="color:#666;font-size:12px;margin-top:28px">Zpráva je odeslána automaticky z aplikace LUX Doklady.</p></div>';
+  if (email) MailApp.sendEmail({ to: email, subject: 'Vrácený doklad ' + r[DK.DOKLAD - 1] + ' – ' + duvod.slice(0, 60), htmlBody: html,
     name: 'LUX Koupelny', attachments: prilohy });
   const ted = new Date();
   r[DK.KONTROLA - 1] = 'Vráceno'; r[DK.KONTROLA_DNE - 1] = ted; r[DK.ZAVAZNOST - 1] = 2;
-  r[DK.POZN_UCETNI - 1] = ('Vráceno ' + Utilities.formatDate(ted, tz, 'd. M.') + ': ' + duvod + (r[DK.POZN_UCETNI - 1] ? ' | ' + r[DK.POZN_UCETNI - 1] : '')).slice(0, 500);
+  r[DK.POZN_UCETNI - 1] = ('Vráceno ' + Utilities.formatDate(ted, tz, 'd. M.') + (email ? '' : ' (e-mail neposlán, odesílatel není známý)') + ': ' + duvod + (r[DK.POZN_UCETNI - 1] ? ' | ' + r[DK.POZN_UCETNI - 1] : '')).slice(0, 500);
   dk.getRange(radek, 1, 1, DK_HLAVICKA.length).setValues([r]);
-  pripravListOznameni_(ss).appendRow([ted, kdo, email, 'VRÁCENO ' + r[DK.DOKLAD - 1] + ': ' + duvod.slice(0, 200), 1,
+  pripravListOznameni_(ss).appendRow([ted, kdo, email || '(neposláno)', 'VRÁCENO ' + r[DK.DOKLAD - 1] + ': ' + duvod.slice(0, 200), 1,
     typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : '']);
   mesiceZastarale_();
 }
