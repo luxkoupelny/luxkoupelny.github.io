@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 15:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-30 15:30';
+// VERZE 2026-12-30 16:40 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-30 16:40';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -1447,8 +1447,11 @@ function odesilatelDokladu_(ss, r) {
     .filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x) && lidi.indexOf(x.toLowerCase()) < 0);
   v.vSeznamu = !!osoba;
   v.email = (osoba && osoba.email) || spolecne.join(', ');
-  const zaklad = org[OD.AKTIVNI - 1] === true ? odkazOdesilatele_(org[OD.KOD - 1]) : '';   // vypnuté organizaci by odkaz nefungoval
-  if (zaklad) v.odkaz = zaklad + (osoba ? '&j=' + encodeURIComponent(osoba.jmeno) : '');
+  if (org[OD.AKTIVNI - 1] === true && osoba) v.odkaz = odkazOsoby_(osoba);   // vypnuté organizaci by odkaz nefungoval
+  if (!osoba && typeof JMENO_BOSS !== 'undefined' && jmeno === JMENO_BOSS) {   // poslal Kolja z LUX BIG BOSS
+    v.email = PropertiesService.getScriptProperties().getProperty('KLIENT_EMAIL') || v.email;
+    v.odkaz = odkazRozcestniku_();
+  }
   return v;
 }
 

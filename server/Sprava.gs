@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 15:40 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-30 15:40';
+// VERZE 2026-12-30 16:40 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-30 16:40';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -199,8 +199,7 @@ function apiSprava_(p) {
     }
     case 'sprava_novy_odkaz': {
       const r = radekPodleKodu_(sh, p.k);
-      sh.getRange(r, OD.KOD).setValue(novyKod_());
-      doplnRadek_(sh, r);
+      ulozOsoby_(sh, r, nactiOsoby_(sh, r).map(o => Object.assign(o, { klic: '' })));   // každý dostane nový klíč, dosavadní odkazy přestanou platit
       return prehled_(sh);
     }
     case 'sprava_prejmenovat': {
@@ -317,14 +316,15 @@ function prehled_(sh) {
         doplnRadek_(sh, i + 2);
         r = sh.getRange(i + 2, 1, 1, OD_HLAVICKA.length).getValues()[0];
       }
+      const lide = nactiOsoby_(sh, i + 2);   // doplní chybějící klíče
       odesilatele.push({
         jmeno: String(r[OD.JMENO - 1]), aktivni: r[OD.AKTIVNI - 1] === true, k: r[OD.KOD - 1],
-        odkaz: odkazOdesilatele_(r[OD.KOD - 1]), slozka: r[OD.SLOZKA - 1],
+        slozka: r[OD.SLOZKA - 1],
         posledni: r[OD.POSLEDNI - 1] ? Utilities.formatDate(new Date(r[OD.POSLEDNI - 1]), tz, 'd.M.yyyy H:mm') : '',
         pocet: Number(r[OD.POCET - 1]) || 0, email: String(r[OD.EMAIL - 1] || ''),
         org: r[OD.ORG_ICO - 1] ? { ico: String(r[OD.ORG_ICO - 1]), nazev: String(r[OD.ORG_NAZEV - 1]),
           adresa: String(r[OD.ORG_ADRESA - 1]), dic: String(r[OD.ORG_DIC - 1]) } : null,
-        osoby: osobySOdeslanim_(r[OD.OSOBY - 1], odeslane),
+        osoby: osobySOdeslanim_(r[OD.OSOBY - 1], odeslane).map((o, x) => Object.assign(o, { odkaz: odkazOsoby_(lide[x]) })),   // osobní odkazy vidí jen LUX ADMIN
       });
     });
   }
@@ -517,9 +517,9 @@ function odeslaneOdkazy_(ss) {
 }
 /** Osoby organizace i s datem posledního odeslaného odkazu (odeslano). */
 function osobySOdeslanim_(text, odeslane) {
-  return nactiOsobyZTextu_(text).map(o => {
-    const z = o.email ? odeslane[(o.email + '|' + o.jmeno).toLowerCase()] : null;
-    return z ? Object.assign(o, { odeslano: z.d }) : o;
+  return nactiOsobyZTextu_(text).map(({ jmeno, email }) => {   // bez klíče: LUX Účetní ani BIG BOSS ho nepotřebují
+    const z = email ? odeslane[(email + '|' + jmeno).toLowerCase()] : null;
+    return z ? { jmeno, email, odeslano: z.d } : { jmeno, email };
   });
 }
 
@@ -540,12 +540,14 @@ function podpis_(klic, vychozi) {
   return PropertiesService.getScriptProperties().getProperty(klic) || vychozi;
 }
 
+/** Vrací klíč odesílatele (nový člověk ho dostane tady a uloží se s ním až po odeslání e-mailu). */
 function posliOdkazOsobe_(sh, r, jmeno, email) {
   const org = String(sh.getRange(r, OD.JMENO).getValue()).trim();
   if (sh.getRange(r, OD.AKTIVNI).getValue() !== true) throw new Error('Organizace ' + org + ' je vypnutá, odkaz by nefungoval. Napište správci.');
-  const zaklad = odkazOdesilatele_(sh.getRange(r, OD.KOD).getValue());
-  if (!zaklad) throw new Error('Odkaz zatím není k dispozici. Napište správci.');
-  const odkaz = zaklad + '&j=' + encodeURIComponent(jmeno);
+  const znamy = nactiOsoby_(sh, r).find(x => x.jmeno.toLowerCase() === jmeno.toLowerCase());
+  const klic = znamy ? znamy.klic : novyKod_();
+  const odkaz = odkazOsoby_({ jmeno, klic });
+  if (!odkaz) throw new Error('Odkaz zatím není k dispozici. Napište správci.');
   const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const li = t => '<li style="margin:4px 0">' + t + '</li>';
   const html = '<div style="font-family:Arial,sans-serif;color:#13253d;font-size:15px;line-height:1.5;max-width:600px">' +
@@ -577,6 +579,7 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
     '\nDoklad: Vyfotit nový doklad → Odeslat a ukončit. Každý doklad zvlášť. Fotka má 2–5 MB, s malým datovým limitem posílej na Wi-Fi.\n\nDíky\n' + podpis_('PODPIS_DOKLADY', 'Dalibor');
   MailApp.sendEmail({ to: email, subject: 'Posílání dokladů – ' + org, body: text, htmlBody: html, name: 'LUX Koupelny' });
   try { pripravListOznameni_(sh.getParent()).appendRow([new Date(), org, email, 'Odkaz pro odesílání: ' + jmeno, '', '']); } catch (x) { /* záznam není nutný */ }
+  return klic;
 }
 
 // ============================================================================
@@ -688,6 +691,12 @@ function odkazOdesilatele_(kod) {
   return ADRESA_APLIKACE + '?s=' + m[2] + (m[1] ? '&d=' + encodeURIComponent(m[1]) : '') + '&k=' + kod;
 }
 
+/** Osobní odkaz odesílatele: vlastní klíč (určuje, kdo posílá) a jméno jen pro zobrazení. */
+function odkazOsoby_(o) {
+  const zaklad = o && o.klic ? odkazOdesilatele_(o.klic) : '';
+  return zaklad ? zaklad + '&j=' + encodeURIComponent(o.jmeno) : '';
+}
+
 function novyKod_() { return Utilities.getUuid().replace(/-/g, ''); }
 
 function doplnRadek_(sh, radek) {
@@ -699,7 +708,7 @@ function doplnRadek_(sh, radek) {
     kod = tokenZOdkazu_(sh.getRange(radek, OD.ODKAZ).getValue()) || novyKod_();
     sh.getRange(radek, OD.KOD).setValue(kod);
   }
-  sh.getRange(radek, OD.ODKAZ).setValue(odkazOdesilatele_(kod) || 'Odkaz vznikne po přihlášení do LUX ADMIN');
+  sh.getRange(radek, OD.ODKAZ).setValue('Každý odesílatel má vlastní odkaz: LUX ADMIN → kopírovat odkaz');
   // Složka je pro všechny společná: 1 Ke kontrole
   if (!sh.getRange(radek, OD.SLOZKA).getValue()) sh.getRange(radek, OD.SLOZKA).setValue(slozkaStavu_('kontrola').getUrl());
 }
@@ -791,30 +800,36 @@ function hlavickaOdesilatelu_(sh) {
     .setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff');
 }
 
-// Odesílatelé (lidé) uvnitř organizace: sloupec Osoby = „Jméno Příjmení <e-mail>; …“.
-// Přidávají se sami na odkazu organizace nebo v LUX ADMIN. Sloupec E-mail(y) = jejich e-maily (pro oznámení).
+// Odesílatelé (lidé) uvnitř organizace: sloupec Osoby = „Jméno Příjmení <e-mail> [klíč]; …“.
+// Klíč je součást osobního odkazu: server podle něj pozná, kdo posílá. Odebraný odesílatel o klíč přijde a jeho odkaz přestane platit.
+// Přidává je Kolja v LUX BIG BOSS nebo správce v LUX ADMIN. Sloupec E-mail(y) = jejich e-maily (pro oznámení).
 function nactiOsobyZTextu_(t) {
   return String(t || '').split(';').map(x => x.trim()).filter(Boolean).map(x => {
+    const kl = /\s*\[([a-f0-9]{32})\]$/.exec(x), klic = kl ? kl[1] : '';
+    if (kl) x = x.slice(0, kl.index).trim();
     const m = /^(.*?)\s*<([^>]*)>$/.exec(x);
-    return m ? { jmeno: m[1].trim(), email: m[2].trim() } : { jmeno: x, email: '' };
+    return m ? { jmeno: m[1].trim(), email: m[2].trim(), klic } : { jmeno: x, email: '', klic };
   }).filter(o => o.jmeno);
 }
-/** Jen jména (pro odkaz organizace – e-maily se ven neposílají). */
-function rozdelOsoby_(t) { return nactiOsobyZTextu_(t).map(o => o.jmeno); }
-function nactiOsoby_(sh, radek) { return nactiOsobyZTextu_(sh.getRange(radek, OD.OSOBY).getValue()); }
+function nactiOsoby_(sh, radek) {
+  const osoby = nactiOsobyZTextu_(sh.getRange(radek, OD.OSOBY).getValue());
+  if (osoby.some(o => !o.klic)) ulozOsoby_(sh, radek, osoby);   // z doby společného klíče: doplnit vlastní
+  return osoby;
+}
 function ulozOsoby_(sh, radek, osoby) {
   hlavickaOdesilatelu_(sh);
   const seznam = osoby.slice(0, 50);
-  sh.getRange(radek, OD.OSOBY).setValue(seznam.map(o => o.jmeno + (o.email ? ' <' + o.email + '>' : '')).join('; '));
+  seznam.forEach(o => { if (!o.klic) o.klic = novyKod_(); });
+  sh.getRange(radek, OD.OSOBY).setValue(seznam.map(o => o.jmeno + (o.email ? ' <' + o.email + '>' : '') + ' [' + o.klic + ']').join('; '));
   const emaily = [...new Set(seznam.map(o => o.email).filter(Boolean))];
   sh.getRange(radek, OD.EMAIL).setValue(emaily.join(', '));
 }
 function platneJmenoOsoby_(t) { return /^[\p{L}][\p{L}'’.-]+(?: +[\p{L}][\p{L}'’.-]+)+$/u.test(t) && t.length <= 80; }
 /** Přidá odesílatele do organizace (nebo doplní e-mail, je-li už v ní). Vrací jména. */
-function pridejOsobu_(sh, radek, jmeno, email) {
+function pridejOsobu_(sh, radek, jmeno, email, klic) {
   const osoby = nactiOsoby_(sh, radek);
   const o = osoby.find(x => x.jmeno.toLowerCase() === jmeno.toLowerCase());
-  if (!o) { osoby.push({ jmeno, email: email || '' }); ulozOsoby_(sh, radek, osoby); }
+  if (!o) { osoby.push({ jmeno, email: email || '', klic: klic || '' }); ulozOsoby_(sh, radek, osoby); }
   else if (email && o.email !== email) { o.email = email; ulozOsoby_(sh, radek, osoby); }
   return osoby.map(x => x.jmeno);
 }

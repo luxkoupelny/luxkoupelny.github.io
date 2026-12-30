@@ -143,7 +143,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tento LUX ADMIN počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, LUX ADMIN nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-30 15:40', prijem: '2026-12-30 15:40', zpracovani: '2026-12-30 15:30', platby: '2026-12-29 15:20', zakazky: '2026-12-29 15:20' };
+const SERVER_VERZE = { sprava: '2026-12-30 16:40', prijem: '2026-12-30 16:40', zpracovani: '2026-12-30 16:40', platby: '2026-12-29 15:20', zakazky: '2026-12-30 16:40' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();
@@ -340,7 +340,7 @@ function vykresli() {
         (x.email ? ' <small style="color:#666">· ' + esc(x.email) + '</small>' : '') + '</span>' +
         (x.email && o.aktivni ? '<button data-poslat="' + i + '" title="Poslat e-mailem odkaz a návod" style="color:#13253d">✉️ ' + (x.odeslano ? 'poslat znovu' : 'poslat odkaz') + '</button>' : '') +
         (x.odeslano ? '<small style="color:#1e7d32;white-space:nowrap" title="Odkaz s návodem naposledy odeslán ' + esc(x.odeslano) + '">✓ ' + esc(x.odeslano) + '</small>' : '') +
-        (o.odkaz && o.aktivni ? '<button data-kopie="' + i + '" title="Zkopírovat osobní odkaz (např. do SMS)" style="color:#13253d">kopírovat odkaz</button>' : '') +
+        (x.odkaz && o.aktivni ? '<button data-kopie="' + i + '" title="Zkopírovat osobní odkaz (např. do SMS)" style="color:#13253d">kopírovat odkaz</button>' : '') +
         '<button data-osoba="' + i + '" title="Odebrat">✕ odebrat</button></div>').join('') ||
         '<p class="rada" style="margin:2px 0">Zatím nikdo.</p>') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px"><input type="text" data-a="osJmeno" placeholder="Jméno Příjmení" style="flex:2;min-width:140px">' +
@@ -395,8 +395,8 @@ function vykresli() {
     };
     r.querySelectorAll('[data-poslat]').forEach(b => b.onclick = ev =>
       volej('sprava_poslat_odkaz', { k: o.k, jmeno: osoby[b.dataset.poslat].jmeno }, ev.target).then(ok => ok && toast('Odkaz s návodem odeslán na ' + osoby[b.dataset.poslat].email)));
-    // Osobní odkaz: stejný, jaký posílá server e-mailem (jméno už vyplněné)
-    r.querySelectorAll('[data-kopie]').forEach(b => b.onclick = ev => kopiruj(o.odkaz + '&j=' + encodeURIComponent(osoby[b.dataset.kopie].jmeno), ev.target));
+    // Osobní odkaz: stejný, jaký posílá server e-mailem (každý odesílatel má vlastní klíč)
+    r.querySelectorAll('[data-kopie]').forEach(b => b.onclick = ev => kopiruj(osoby[b.dataset.kopie].odkaz, ev.target));
     r.querySelectorAll('[data-osoba]').forEach(b => b.onclick = ev =>
       volej('sprava_osoba_odebrat', { k: o.k, jmeno: osoby[b.dataset.osoba].jmeno }, ev.target).then(ok => ok && toast('Odebráno')));
     q('ares').onclick = ev => volej('sprava_organizace', { k: o.k, ico: pole('ico'), ares: true }, ev.target)
