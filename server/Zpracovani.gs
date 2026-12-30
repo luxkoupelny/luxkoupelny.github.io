@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 16:40 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-30 16:40';
+// VERZE 2026-12-30 17:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-30 17:30';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -557,6 +557,9 @@ const AI_POKYN = [
   'Když je dokladů víc, vytěž jen ten největší / nejčitelnější a do problem napiš, že je na fotce víc dokladů.',
   'stranky = pro každou stránku souboru v pořadí: horni_okraj = kde je horní okraj textu dokladu na stránce, jak je teď uložená',
   '(nahore = je správně, vpravo = text je otočený o 90° doprava, dole = vzhůru nohama, vlevo = otočený o 90° doleva);',
+  'prvni_radek = [y, x] střed PRVNÍHO řádku textu dokladu (hlavička, název prodejce) a posledni_radek = [y, x] střed POSLEDNÍHO řádku textu (patička),',
+  'slovo_od = [y, x] střed prvního slova a slovo_do = [y, x] střed posledního slova téhož dlouhého řádku. Vše 0–1000 podle toho, kde to na stránce skutečně leží,',
+  'i když je text vzhůru nohama (pak je první řádek dole, tedy y prvního řádku je větší než y posledního).',
   'ramecek = [ymin, xmin, ymax, xmax] v rozsahu 0–1000 = ohraničení samotného papíru dokladu na stránce, jak je teď uložená (bez stolu a pozadí).',
 ].join('\n');
 
@@ -584,7 +587,11 @@ const AI_SCHEMA = {
     pocet_dokladu: { type: 'INTEGER' },
     stranky: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
       horni_okraj: { type: 'STRING', enum: ['nahore', 'vpravo', 'dole', 'vlevo'] },
-      ramecek: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['horni_okraj', 'ramecek'] } },
+      ramecek: { type: 'ARRAY', items: { type: 'INTEGER' } },
+      prvni_radek: { type: 'ARRAY', items: { type: 'INTEGER' } }, posledni_radek: { type: 'ARRAY', items: { type: 'INTEGER' } },
+      slovo_od: { type: 'ARRAY', items: { type: 'INTEGER' } }, slovo_do: { type: 'ARRAY', items: { type: 'INTEGER' } } },
+      required: ['ramecek', 'prvni_radek', 'posledni_radek', 'slovo_od', 'slovo_do', 'horni_okraj'],
+      propertyOrdering: ['ramecek', 'prvni_radek', 'posledni_radek', 'slovo_od', 'slovo_do', 'horni_okraj'] } },
   },
   required: ['druh', 'datum', 'dodavatel', 'castka', 'citelnost', 'jistota', 'stranky'],
   propertyOrdering: ['vyber_hotovosti', 'prijemka_odpadu', 'druh', 'smlouva', 'datum', 'splatnost', 'duzp', 'dodavatel', 'ico', 'dodavatel_adresa', 'dodavatel_dic',
@@ -924,6 +931,57 @@ function proveritDuplicity_(ss) {
 // ============================================================================
 const OTOCENI = { nahore: 0, vpravo: 270, dole: 180, vlevo: 90 };   // /Rotate po směru hodinových ručiček
 
+/**
+ * Kde je horní okraj textu. Samotný odhad AI (horni_okraj) se občas splete, proto se ověřuje podle polohy textu:
+ * směr od prvního řádku k poslednímu a směr čtení jednoho řádku. Platí, na čem se shodnou aspoň dva údaje ze tří, jinak poloha řádků.
+ */
+function horniOkraj_(info) {
+  const smer = (a, b, podle) => {   // podle: strana, na které je horní okraj, když text míří dolů / nahoru / doprava / doleva
+    if (![a, b].every(z => Array.isArray(z) && z.length === 2 && z.every(n => typeof n === 'number'))) return '';
+    const dy = b[0] - a[0], dx = b[1] - a[1], ay = Math.abs(dy), ax = Math.abs(dx);
+    if (Math.max(ay, ax) < 80 || Math.max(ay, ax) < 1.5 * Math.min(ay, ax)) return '';   // moc blízko nebo šikmo: nic neříká
+    return ay > ax ? (dy > 0 ? podle[0] : podle[1]) : (dx > 0 ? podle[2] : podle[3]);
+  };
+  const radky = smer(info.prvni_radek, info.posledni_radek, ['nahore', 'dole', 'vlevo', 'vpravo']);
+  const cteni = smer(info.slovo_od, info.slovo_do, ['vpravo', 'vlevo', 'nahore', 'dole']);
+  const ai = OTOCENI[info.horni_okraj] === undefined ? '' : info.horni_okraj;
+  if (cteni && cteni === ai) return ai;
+  return radky || cteni || ai || 'nahore';
+}
+
+/**
+ * Ruční otočení v náhledu (LUX Účetní): uhel 90 / 180 / 270 po směru hodinových ručiček, strana 0 = všechny.
+ * Vznikne nová upravená kopie (Disk by u stejného souboru ukazoval starý náhled), originál zůstává beze změny.
+ */
+function otocDoklad_(p) {
+  const uhel = Number(p.uhel), strana = Number(p.strana) || 0;
+  if ([90, 180, 270].indexOf(uhel) < 0) throw new Error('Neplatné otočení.');
+  const dk = pripravListDoklady_(SpreadsheetApp.openById(prop_('SPREADSHEET_ID')));
+  const radek = radekDokladu_(dk, p.doklad);
+  const r = dk.getRange(radek, 1, 1, DK_HLAVICKA.length).getValues()[0];
+  nesmiBytUzavreny_(r);
+  if (['Hotovo', 'Duplicita'].indexOf(String(r[DK.STAV - 1])) < 0) throw new Error('Doklad se ještě zpracovává, otočte ho za chvíli.');
+  const idO = idZOdkazu_(r[DK.ORIGINAL - 1]), id = idZOdkazu_(r[DK.SOUBOR - 1]) || idO;
+  if (!id) throw new Error('Chybí odkaz na soubor.');
+  const f = DriveApp.getFileById(id), typ = f.getMimeType(), PDFLib = pdfLibHned_();
+  let pdf;
+  if (typ === 'application/pdf') {
+    pdf = vysledekHned_(PDFLib.PDFDocument.load(new Uint8Array(f.getBlob().getBytes()), { ignoreEncryption: true }));
+  } else {   // dosud neupravená fotka
+    const bajty = nahledJpeg_(id);
+    pdf = vysledekHned_(PDFLib.PDFDocument.create());
+    vlozObrazek_(pdf, vysledekHned_(pdf.embedJpg(new Uint8Array(bajty))), exifOtoceni_(bajty), 595);
+  }
+  const stranky = pdf.getPages();
+  if (strana < 0 || strana > stranky.length) throw new Error('Doklad má jen ' + stranky.length + ' str.');
+  stranky.forEach((s, i) => { if (!strana || i + 1 === strana) s.setRotation(PDFLib.degrees((((s.getRotation().angle + uhel) % 360) + 360) % 360)); });
+  const bajty = Array.from(vysledekHned_(pdf.save())).map(b => b > 127 ? b - 256 : b);
+  const slozka = f.getParents().next(), nazev = f.getName().replace(/(_upraveno)?\.[a-z0-9]+$/i, '') + '_upraveno.pdf';
+  const nova = slozka.createFile(Utilities.newBlob(bajty, 'application/pdf', nazev));
+  dk.getRange(radek, DK.SOUBOR).setValue(nova.getUrl());
+  if (id === idO) f.moveTo(podslozka_(slozka, 'originály')); else f.setTrashed(true);
+}
+
 /** Vrátí bajty upraveného PDF, nebo null, když není co upravovat. */
 async function upravenePdf_(vstup, stranky) {
   const PDFLib = pdfLib_();
@@ -931,7 +989,7 @@ async function upravenePdf_(vstup, stranky) {
   let zmena = false;
   const uprav = (strana, info, w, h, x0, y0) => {
     if (!info) return;
-    const rot = OTOCENI[info.horni_okraj] || 0;
+    const rot = OTOCENI[horniOkraj_(info)];
     const b = info.ramecek;
     if (Array.isArray(b) && b.length === 4 && b.every(n => typeof n === 'number')) {
       const [ymin, xmin, ymax, xmax] = b.map(n => Math.min(1000, Math.max(0, n)));

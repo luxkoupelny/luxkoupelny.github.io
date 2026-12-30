@@ -825,19 +825,30 @@ var vybrany = '';
 function nahled(d, original) {
   const id = u => (/\/d\/([A-Za-z0-9_-]{10,})/.exec(u || '') || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(u || '') || [])[1];
   const upr = d.url, orig = d.z && d.z.original && d.z.original !== d.z.soubor ? d.z.original : '';
+  const lzeOtocit = data.server && data.server.otaceni && d.z && /^(Hotovo|Duplicita)$/.test(d.z.zpracovani) && !d.z.zauctovano && !d.z.davka;
   const panel = $('panel'), siroky = getComputedStyle(panel).display !== 'none';
   zavriNahled();
   let box;
   if (siroky) { box = panel; } else { box = document.createElement('div'); box.className = 'nahled'; box.id = 'nahled'; document.body.append(box); }
   box.innerHTML = '<div class="lista"><b>' + esc(d.doklad) + ' · ' + esc(d.kdo) + (d.posila ? ' · ' + esc(d.posila) : '') + '</b>' +
     (orig ? '<button data-v="u">Upravený</button><button data-v="o">Originál</button>' : '') +
+    (lzeOtocit ? '<span data-otaceni style="display:inline-flex;gap:4px;align-items:center">' + (d.stran > 1 ? '<select data-v="strana" title="Kterou stránku otočit"><option value="0">všechny str.</option>' +
+      Array.from({ length: d.stran }, (_, i) => '<option value="' + (i + 1) + '">str. ' + (i + 1) + '</option>').join('') + '</select>' : '') +
+      '<button data-uhel="270" title="Otočit doleva">↺</button><button data-uhel="180" title="Otočit vzhůru nohama">180°</button><button data-uhel="90" title="Otočit doprava">↻</button></span>' : '') +
     '<a target="_blank" data-v="nova">Otevřít v nové kartě</a><button data-v="x">✕ Zavřít</button></div><iframe allow="autoplay"></iframe>';
   const ukaz = o => {
     const url = o ? orig : upr, i = id(url);
     box.querySelector('iframe').src = i ? 'https://drive.google.com/file/d/' + i + '/preview' : url;
     box.querySelector('[data-v=nova]').href = url;
     box.querySelectorAll('[data-v=u],[data-v=o]').forEach(b => b.classList.toggle('aktivni', (b.dataset.v === 'o') === !!o));
+    if (lzeOtocit) box.querySelector('[data-otaceni]').hidden = !!o;   // originál se nemění
   };
+  box.querySelectorAll('[data-uhel]').forEach(b => b.onclick = async () => {
+    const tl = box.querySelectorAll('[data-otaceni] button'), str = box.querySelector('[data-v=strana]'), popis = b.textContent;
+    tl.forEach(x => { x.disabled = true; }); b.textContent = '…';
+    if (await volej('ucetni_otocit', { doklad: d.doklad, uhel: Number(b.dataset.uhel), strana: str ? Number(str.value) : 0 })) toast('Otočeno');   // nový soubor ukáže obnovPanel
+    else { tl.forEach(x => { x.disabled = false; }); b.textContent = popis; }
+  });
   if (!siroky) box.onclick = e => { if (e.target === box) zavriNahled(); };
   box.querySelector('[data-v=x]').onclick = vyprazdniPanel;
   if (orig) { box.querySelector('[data-v=u]').onclick = () => ukaz(false); box.querySelector('[data-v=o]').onclick = () => ukaz(true); }
