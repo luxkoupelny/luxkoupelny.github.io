@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 15:30 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-30 15:30';
+// VERZE 2026-12-30 15:40 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-30 15:40';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -615,7 +615,7 @@ function nastavUpozorneni_(p) {
   if (rezim === 'hned') naplanujUpozorneni_();   // co přišlo mezitím
 }
 
-/** Volá Prijem.gs po přijetí dokladu: v režimu „hned“ za 10 minut pošle jeden e-mail za všechny nové doklady. */
+/** Volá Prijem.gs po přijetí dokladu z telefonu i z Disku: v režimu „hned“ za 10 minut pošle jeden e-mail za všechny nové doklady. */
 function naplanujUpozorneni_() {
   if (PropertiesService.getScriptProperties().getProperty('UPOZ_REZIM') !== 'hned') return;
   if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'upozornitNaDoklady')) return;
@@ -644,7 +644,7 @@ function upozornitNaDoklady() {
       const c = Number((/^D(\d+)$/.exec(String(r[PR.DOKLAD - 1])) || [])[1] || 0);
       if (c <= posledni) return false;
       nejvyssi = Math.max(nejvyssi, c);
-      return String(r[PR.UID - 1]).indexOf('disk-') !== 0;
+      return true;   // i doklady vložené ručně na Disk (1 Ke kontrole)
     });
     if (nove.length) {
       const tz = Session.getScriptTimeZone();

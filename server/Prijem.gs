@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 15:30 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_PRIJEM = '2026-12-30 15:30';
+// VERZE 2026-12-30 15:40 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_PRIJEM = '2026-12-30 15:40';
 /**
  * LUX Koupelny – Prijem.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -447,6 +447,7 @@ function nactiZDisku_(hned, limit) {
     lock.releaseLock();
   }
   if (pocet) { try { naplanujZpracovani_(); } catch (e) { /* zpracuje pravidelný běh */ } }
+  if (pocet) { try { naplanujUpozorneni_(); } catch (e) { /* upozornění pošle příští doklad nebo denní běh */ } }
   return pocet;
 }
 

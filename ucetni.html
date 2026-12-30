@@ -1007,7 +1007,7 @@ function vykresliUpozorneni() {
   if (!u) { box.innerHTML = '<b>🔔 Upozornění na nové doklady</b><p class="rada" style="margin:4px 0 0">Server běží na starší verzi – je potřeba do Apps Scriptu vložit nové soubory (správce).</p>'; return; }
   const moznost = (h, t) => '<option value="' + h + '"' + (u.rezim === h ? ' selected' : '') + '>' + t + '</option>';
   box.innerHTML = '<b>🔔 Upozornění na nové doklady</b>' +
-    '<p class="rada" style="margin:2px 0 8px">Když odesílatel pošle doklad, přijde vám e-mail s přehledem nových dokladů a odkazem sem.</p>' +
+    '<p class="rada" style="margin:2px 0 8px">Když odesílatel pošle doklad nebo ho někdo vloží na Disk do složky 1 Ke kontrole, přijde vám e-mail s přehledem nových dokladů a odkazem sem.</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
     '<select data-upoz-rezim style="padding:6px 8px;border:1px solid #d0d7de;border-radius:7px;font:inherit">' +
       moznost('vypnuto', 'Vypnuto') + moznost('hned', 'Hned po přijetí (do 10 minut)') + moznost('denne', 'Jednou denně v 7:00') + '</select>' +
