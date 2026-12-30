@@ -1,5 +1,5 @@
-// VERZE 2026-12-29 15:20 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-29 15:20';
+// VERZE 2026-12-30 15:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-30 15:30';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -30,6 +30,9 @@ const DK = {
   // Plátce DPH: rozpis DPH podle sazeb, účet dodavatele (QR platba), úhrada (z výpisů)
   DUZP: 33, DIC: 34, ZAKLAD21: 35, DPH21: 36, ZAKLAD12: 37, DPH12: 38, ZAKLAD0: 39, UCET: 40, ZAPLACENO: 41, PLATBA: 42,
   PDP: 43,   // přenesená daňová povinnost (§ 92e): sazba, kterou daň přizná odběratel (21 / 12), jinak prázdné
+  PRIJETI: 45,    // datum přijetí opravené ručně (jinak platí den, kdy doklad přišel do aplikace)
+  DAVKA: 46,      // dávka exportu do POHODY (dokud import nepotvrdí Vít, doklad není zaúčtovaný a nejde exportovat znovu)
+  MISTO: 47,      // kde soubor na Disku leží (kontrola / schvalene / duplicity / vracene / 2027/01), řídí srovnejSlozky_
   NEPLATCE: 44,   // dodavatel není plátce DPH: jak se to ví ('na dokladu', 'ARES', 'ručně'), jinak prázdné
 };
 const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO',
@@ -38,7 +41,7 @@ const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu
   'Poznámka účetní', 'Stav zpracování', 'Pokusy', 'Závažnost', 'Zaúčtováno', 'Otisk souboru', 'Není duplicita',
   'Odběratel na dokladu', 'IČO odběratele', 'Odeslal(a)',
   'DUZP', 'DIČ dodavatele', 'Základ 21 %', 'DPH 21 %', 'Základ 12 %', 'DPH 12 %', 'Bez DPH (0 %, osvobozeno)', 'Účet dodavatele',
-  'Zaplaceno', 'Úhrada podle výpisu', 'PDP – sazba samovyměření', 'Neplátce DPH'];
+  'Zaplaceno', 'Úhrada podle výpisu', 'PDP – sazba samovyměření', 'Neplátce DPH', 'Datum přijetí (opravené)', 'Dávka do POHODY', 'Umístění na Disku'];
 const DRUHY = { hotovost: 'Hotovost', karta: 'Platba kartou', faktura: 'Faktura', predpis: 'Předpis', jine: 'Jiné' };
 /** Zaplaceno na místě (hotově nebo kartou): neschvaluje se, jen zaúčtuje. */
 const naMiste_ = druh => druh === 'hotovost' || druh === 'karta';
@@ -66,6 +69,7 @@ async function zpracovatDoklady() {
     try { nactiZDisku_(); } catch (e) { /* ručně vložené soubory se zkusí příště */ }
     prevezmiZPrijmu_(ss, dk);
     kontrolaDuplicit_(ss);
+    srovnejSlozky_(ss, 60 * 1000);   // soubory do složek podle stavu dokladu
     if (prop_('MESICE_ZASTARALE', true)) prepocitejMesice_(ss);   // list Měsíce po úpravách z aplikace
     const klic = prop_('GEMINI_KLIC', true);
     if (!klic) { prepocitejMesice_(ss); return; }
@@ -108,7 +112,7 @@ async function zpracovatDoklady() {
       }
     }
     if (zmena) prepocitejMesice_(ss);
-    if (zmena) kontrolaDuplicit_(ss);
+    if (zmena) { kontrolaDuplicit_(ss); naplanujSrovnani_(); }
   } finally {
     cache.remove('zpracovani_bezi');
   }
@@ -181,6 +185,7 @@ function prevezmiZPrijmu_(ss, dk) {
     radek[DK.STAV - 1] = 'Čeká';
     radek[DK.POKUSY - 1] = 0;
     radek[DK.ZAVAZNOST - 1] = 0;
+    radek[DK.MISTO - 1] = 'kontrola';   // příjem ukládá rovnou do složky 1 Ke kontrole
     if (stav.indexOf('Nespojeno') === 0) radek[DK.UPOZORNENI - 1] = 'Stránky nebyly spojeny, zpracována jen první';
     nove.push(radek);
   });
@@ -290,15 +295,7 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   if (dphTexty.length) radekData[DK.UPOZORNENI - 1] = [radekData[DK.UPOZORNENI - 1]].concat(dphTexty).filter(Boolean).join('; ');
   if ((roz.jina || kontrolaDph.problem) && !(Number(radekData[DK.ZAVAZNOST - 1]) > 0)) nastav(DK.ZAVAZNOST, 1);
   nastav(DK.STAV, 'Hotovo');
-  if (kontroly.duplicita) {
-    nastav(DK.STAV, 'Duplicita');
-    try {
-      const cil = slozkaDuplicit_();
-      const idU = idZOdkazu_(upraveny);
-      if (idU && idU !== f.getId()) DriveApp.getFileById(idU).moveTo(cil);
-      f.moveTo(cil);
-    } catch (e) { /* soubor zůstane na místě, doklad je i tak vyřazen */ }
-  }
+  if (kontroly.duplicita) nastav(DK.STAV, 'Duplicita');   // soubor přesune srovnejSlozky_
   // IČO a VS jako text (nuly na začátku)
   dk.getRange(radek, DK.VS).setNumberFormat('@');
   dk.getRange(radek, DK.ODB_ICO).setNumberFormat('@');
@@ -892,9 +889,8 @@ function proveritDuplicity_(ss) {
     if (id) { r[DK.OTISK - 1] = otiskSouboru_(id); if (r[DK.OTISK - 1]) zmenene.add(i); }
   });
   const udaje = data.map(udajeZRadku_);
-  let cil = null;
   data.forEach((r, j) => {
-    if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.NENI_DUP - 1] || r[DK.ZAUCTOVANO - 1] || r[DK.KONTROLA - 1] === 'Vráceno') return;
+    if (String(r[DK.STAV - 1]) !== 'Hotovo' || r[DK.NENI_DUP - 1] || r[DK.ZAUCTOVANO - 1] || r[DK.DAVKA - 1] || r[DK.KONTROLA - 1] === 'Vráceno') return;
     let mozna = '';
     for (let i = 0; i < j; i++) {
       if (String(data[i][DK.STAV - 1]) !== 'Hotovo' || data[i][DK.KONTROLA - 1] === 'Vráceno') continue;
@@ -906,11 +902,6 @@ function proveritDuplicity_(ss) {
         r[DK.UPOZORNENI - 1] = texty.join('; ');
         r[DK.STAV - 1] = 'Duplicita';
         r[DK.ZAVAZNOST - 1] = Math.max(1, Number(r[DK.ZAVAZNOST - 1]) || 0);
-        try {
-          cil = cil || slozkaDuplicit_();
-          [r[DK.SOUBOR - 1], r[DK.ORIGINAL - 1]].map(idZOdkazu_).filter((x, k, a) => x && a.indexOf(x) === k)
-            .forEach(x => DriveApp.getFileById(x).moveTo(cil));
-        } catch (e) { /* doklad je vyřazen i tak */ }
         vyrazeno++; zmenene.add(j); mozna = '';
         return;
       }
@@ -924,7 +915,7 @@ function proveritDuplicity_(ss) {
   });
   // Zapisovat jen změněné řádky (souběžně může běžet zpracování jiných dokladů)
   zmenene.forEach(i => dk.getRange(i + 2, 1, 1, DK_HLAVICKA.length).setValues([data[i]]));
-  if (vyrazeno) mesiceZastarale_();
+  if (vyrazeno) { mesiceZastarale_(); naplanujSrovnani_(); }
   return vyrazeno;
 }
 
@@ -1054,7 +1045,14 @@ function nastavKontrolu_(doklady, ok) {
   if (dk.getLastRow() < 2) return 0;
   const rozsah = dk.getRange(2, DK.KONTROLA, dk.getLastRow() - 1, 3);
   const hodnoty = rozsah.getValues();
-  const cisla = dk.getRange(2, DK.DOKLAD, dk.getLastRow() - 1, 1).getValues();
+  const cele = dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
+  const cisla = cele.map(r => [r[DK.DOKLAD - 1]]);
+  cele.filter(r => hledane.has(String(r[DK.DOKLAD - 1]))).forEach(r => {
+    nesmiBytUzavreny_(r);
+    if (ok && String(r[DK.STAV - 1]) !== 'Hotovo') throw new Error('Doklad ' + r[DK.DOKLAD - 1] + ' ještě není zpracovaný nebo je vyřazený.');
+    if (ok && r[DK.KONTROLA - 1] === 'Vráceno') throw new Error('Doklad ' + r[DK.DOKLAD - 1] + ' je vrácený odesílateli.');
+    if (ok && moznaDuplicita_(r)) throw new Error('Doklad ' + r[DK.DOKLAD - 1] + ' může být duplicita. Nejdřív rozhodněte: Je duplicita, nebo Není duplicita.');
+  });
   let n = 0;
   cisla.forEach((c, i) => {
     if (!hledane.has(String(c[0]))) return;
@@ -1063,6 +1061,7 @@ function nastavKontrolu_(doklady, ok) {
   });
   rozsah.setValues(hodnoty);
   mesiceZastarale_();
+  naplanujSrovnani_();
   return n;
 }
 
@@ -1075,6 +1074,13 @@ function opravDoklad_(p) {
   if (i < 0) throw new Error('Doklad nenalezen.');
   const radek = i + 2;
   const r = dk.getRange(radek, 1, 1, DK_HLAVICKA.length).getValues()[0];
+  nesmiBytUzavreny_(r);
+  if (p.prijeti !== undefined) {   // stejný den jako přijetí do aplikace = bez opravy
+    const d = datumZTextu_(p.prijeti);
+    if (String(p.prijeti).trim() && !d) throw new Error('Neplatné datum přijetí.');
+    if (d && den_(d) > den_(new Date())) throw new Error('Datum přijetí nemůže být v budoucnu.');
+    r[DK.PRIJETI - 1] = d && den_(d) !== den_(r[DK.PRIJATO - 1]) ? d : '';
+  }
   if (p.druh !== undefined) { if (!DRUHY[p.druh]) throw new Error('Neplatný druh.'); r[DK.DRUH - 1] = DRUHY[p.druh]; }
   if (p.datum !== undefined) r[DK.DATUM - 1] = datumZTextu_(p.datum) || '';
   if (p.castka !== undefined) {
@@ -1245,6 +1251,7 @@ function dokladyProPrehled_(ss) {
       duzp: fd(r[DK.DUZP - 1]), dic: String(r[DK.DIC - 1] || ''), ucet: String(r[DK.UCET - 1] || ''),
       dph: [DK.ZAKLAD21, DK.DPH21, DK.ZAKLAD12, DK.DPH12, DK.ZAKLAD0].map(c => typeof r[c - 1] === 'number' ? r[c - 1] : null),
       zaplaceno: fd(r[DK.ZAPLACENO - 1]), platba: String(r[DK.PLATBA - 1] || ''),
+      prijeti: den_(r[DK.PRIJETI - 1] || r[DK.PRIJATO - 1]), zarazeni: zarazeni_(r), pozde: pozde_(r), davka: String(r[DK.DAVKA - 1] || ''),
       pdp: typeof r[DK.PDP - 1] === 'number' ? r[DK.PDP - 1] : null, neplatce: String(r[DK.NEPLATCE - 1] || ''),
     };
   });
@@ -1333,18 +1340,20 @@ function pripravListDoklady_(ss) {
     if (sh.getMaxColumns() < DK_HLAVICKA.length) sh.insertColumnsAfter(sh.getMaxColumns(), DK_HLAVICKA.length - sh.getMaxColumns());
     if (!sh.getRange(1, DK_HLAVICKA.length).getValue()) {
       sh.getRange(1, 1, 1, DK_HLAVICKA.length).setValues([DK_HLAVICKA]);
-      sh.getRange(2, DK.ZAUCTOVANO, sh.getMaxRows() - 1, 1).setNumberFormat('d.M.yyyy');
+      [DK.ZAUCTOVANO, DK.PRIJETI].forEach(c => sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('d.M.yyyy'));
+      [DK.DAVKA, DK.MISTO].forEach(c => sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('@'));
     }
     return sh;
   }
   sh = ss.insertSheet(LIST_DOKLADY);
+  if (sh.getMaxColumns() < DK_HLAVICKA.length) sh.insertColumnsAfter(sh.getMaxColumns(), DK_HLAVICKA.length - sh.getMaxColumns());
   sh.getRange(1, 1, 1, DK_HLAVICKA.length).setValues([DK_HLAVICKA])
     .setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff').setWrap(true);
   sh.setFrozenRows(1); sh.setFrozenColumns(1);
   const n = sh.getMaxRows() - 1;
   sh.getRange(2, DK.PRIJATO, n, 1).setNumberFormat('d.M.yyyy H:mm');
-  if (sh.getMaxColumns() < DK_HLAVICKA.length) sh.insertColumnsAfter(sh.getMaxColumns(), DK_HLAVICKA.length - sh.getMaxColumns());
-  [DK.DATUM, DK.SPLATNOST, DK.KONTROLA_DNE, DK.OZNAMENO, DK.ZAUCTOVANO, DK.DUZP, DK.ZAPLACENO].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('d.M.yyyy'));
+  [DK.DATUM, DK.SPLATNOST, DK.KONTROLA_DNE, DK.OZNAMENO, DK.ZAUCTOVANO, DK.DUZP, DK.ZAPLACENO, DK.PRIJETI].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('d.M.yyyy'));
+  [DK.DAVKA, DK.MISTO].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('@'));
   sh.getRange(2, DK.CASTKA, n, 1).setNumberFormat('#,##0.00');
   sh.getRange(2, DK.ICO, n, 1).setNumberFormat('@'); sh.getRange(2, DK.VS, n, 1).setNumberFormat('@');
   sh.setColumnWidth(DK.DODAVATEL, 180); sh.setColumnWidth(DK.POPIS, 220); sh.setColumnWidth(DK.UPOZORNENI, 260);
@@ -1412,12 +1421,6 @@ function platneDatum_(r, m, d) {
 // ============================================================================
 // VRÁCENÍ DOKLADU ODESÍLATELI A DUPLICITY
 // ============================================================================
-function slozkaDuplicit_() {
-  const koren = korenovaSlozka_();
-  const it = koren.getFoldersByName('Duplicity');
-  return it.hasNext() ? it.next() : koren.createFolder('Duplicity');
-}
-
 function radekDokladu_(dk, doklad) {
   if (dk.getLastRow() < 2) throw new Error('Doklad nenalezen.');
   const i = dk.getRange(2, DK.DOKLAD, dk.getLastRow() - 1, 1).getValues().findIndex(r => String(r[0]) === String(doklad));
@@ -1457,6 +1460,7 @@ function vratitDoklad_(p) {
   const dk = pripravListDoklady_(ss);
   const radek = radekDokladu_(dk, p.doklad);
   const r = dk.getRange(radek, 1, 1, DK_HLAVICKA.length).getValues()[0];
+  nesmiBytUzavreny_(r);
   const kdo = String(r[DK.KDO - 1]);
   const od = odesilatelDokladu_(ss, r);
   const email = od.email;
@@ -1486,23 +1490,16 @@ function vratitDoklad_(p) {
   pripravListOznameni_(ss).appendRow([ted, kdo, email || '(neposláno)', 'VRÁCENO ' + r[DK.DOKLAD - 1] + ': ' + duvod.slice(0, 200), 1,
     typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : '']);
   mesiceZastarale_();
+  naplanujSrovnani_();
 }
 
-/** Účetní: doklad není duplicita → zpět mezi doklady (soubory zpět do složky odesílatele); u „Možná duplicita“ jen zruší upozornění. */
+/** Účetní: doklad není duplicita → zpět mezi doklady (soubory zpět do složky podle stavu); u „Možná duplicita“ jen zruší upozornění. */
 function neniDuplicita_(p) {
   const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
   const dk = pripravListDoklady_(ss);
   const radek = radekDokladu_(dk, p.doklad);
   const r = dk.getRange(radek, 1, 1, DK_HLAVICKA.length).getValues()[0];
-  const byla = r[DK.STAV - 1] === 'Duplicita';
-  if (!byla && r[DK.STAV - 1] !== 'Hotovo') return;
-  if (byla) {
-    const koren = korenovaSlozka_();
-    const it = koren.getFoldersByName(String(r[DK.KDO - 1]));
-    const cil = it.hasNext() ? it.next() : koren;
-    [r[DK.SOUBOR - 1], r[DK.ORIGINAL - 1]].map(idZOdkazu_).filter((id, i, a) => id && a.indexOf(id) === i)
-      .forEach(id => { try { DriveApp.getFileById(id).moveTo(cil); } catch (e) { /* nevadí */ } });
-  }
+  if (r[DK.STAV - 1] !== 'Duplicita' && r[DK.STAV - 1] !== 'Hotovo') return;
   r[DK.STAV - 1] = 'Hotovo';
   r[DK.NENI_DUP - 1] = new Date();
   const zbyle = String(r[DK.UPOZORNENI - 1] || '').split('; ').filter(t => t && t.indexOf('Duplicita') !== 0 && t.indexOf('Možná duplicita') !== 0);
@@ -1510,6 +1507,7 @@ function neniDuplicita_(p) {
   if (!zbyle.some(t => !RE_JEN_POZNAMKA.test(t))) r[DK.ZAVAZNOST - 1] = 0;
   dk.getRange(radek, 1, 1, DK_HLAVICKA.length).setValues([r]);
   mesiceZastarale_();
+  naplanujSrovnani_();
 }
 
 /** Účetní: „Možná duplicita“ je opravdu duplicita → vyřadit (soubory do složky Duplicity, mimo součty). */
@@ -1518,7 +1516,8 @@ function jeDuplicita_(p) {
   const dk = pripravListDoklady_(ss);
   const radek = radekDokladu_(dk, p.doklad);
   const r = dk.getRange(radek, 1, 1, DK_HLAVICKA.length).getValues()[0];
-  if (r[DK.STAV - 1] !== 'Hotovo' || r[DK.ZAUCTOVANO - 1]) return;
+  if (r[DK.STAV - 1] !== 'Hotovo') return;
+  nesmiBytUzavreny_(r);
   const m = /Možná duplicita s (D\d+)/.exec(String(r[DK.UPOZORNENI - 1] || ''));
   const puvodni = (m && m[1]) || String(p.puvodni || '');
   const texty = String(r[DK.UPOZORNENI - 1] || '').split('; ').filter(t => t && t.indexOf('Možná duplicita') !== 0);
@@ -1526,13 +1525,9 @@ function jeDuplicita_(p) {
   r[DK.UPOZORNENI - 1] = texty.join('; ');
   r[DK.STAV - 1] = 'Duplicita';
   r[DK.NENI_DUP - 1] = '';
-  try {
-    const cil = slozkaDuplicit_();
-    [r[DK.SOUBOR - 1], r[DK.ORIGINAL - 1]].map(idZOdkazu_).filter((x, k, a) => x && a.indexOf(x) === k)
-      .forEach(x => DriveApp.getFileById(x).moveTo(cil));
-  } catch (e) { /* doklad je vyřazen i tak */ }
   dk.getRange(radek, 1, 1, DK_HLAVICKA.length).setValues([r]);
   mesiceZastarale_();
+  naplanujSrovnani_();
 }
 
 /** Kód měny: Kč, KČ, Kc, prázdné → CZK; € → EUR. */
@@ -1544,19 +1539,215 @@ function menaKod_(m) {
   return t.replace(/[^A-Z]/g, '').slice(0, 3) || 'CZK';
 }
 
-/** Účetní označí doklady jako zaúčtované (ok = false vrátí zpět). */
+// ============================================================================
+// ZAŘAZENÍ PODLE DATA, DÁVKY DO POHODY A ZAÚČTOVÁNÍ
+// Zařazení (rok, měsíc, datum odpočtu/doručení) = pozdější z DUZP (jinak data dokladu) a data přijetí.
+// Pozdě doručený doklad tak nespadne do období, za které už je podané přiznání; DUZP jde do POHODY jako Datum KH DPH.
+// ============================================================================
+function den_(d) { return d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : ''; }
+
+function zarazeni_(r) {
+  const plneni = den_(r[DK.DUZP - 1]) || den_(r[DK.DATUM - 1]), prijeti = den_(r[DK.PRIJETI - 1]) || den_(r[DK.PRIJATO - 1]);
+  return plneni > prijeti ? plneni : prijeti;
+}
+
+/** Doručeno až v jiném měsíci, než je DUZP (datum dokladu). */
+function pozde_(r) {
+  const plneni = den_(r[DK.DUZP - 1]) || den_(r[DK.DATUM - 1]);
+  return !!plneni && zarazeni_(r).slice(0, 7) > plneni.slice(0, 7);
+}
+
+/** Nerozhodnutá možná duplicita (u vyřešeného upozornění už účetní rozhodla). */
+function moznaDuplicita_(r) {
+  const t = String(r[DK.UPOZORNENI - 1] || '');
+  return !/^Vyřešeno: /.test(t) && t.split('; ').some(x => x.indexOf('Možná duplicita') === 0);
+}
+
+/** Doklad v dávce nebo zaúčtovaný se nesmí měnit, vracet ani vyřazovat. */
+function nesmiBytUzavreny_(r) {
+  if (r[DK.ZAUCTOVANO - 1]) throw new Error('Doklad ' + r[DK.DOKLAD - 1] + ' je zaúčtovaný, nejde změnit.');
+  if (r[DK.DAVKA - 1]) throw new Error('Doklad ' + r[DK.DOKLAD - 1] + ' je v dávce do POHODY, nejde změnit. Dávku může zrušit Vít.');
+}
+
+/** Roky, do kterých aplikace nic nepřidá (roky před 2026 vždy). */
+function rokyUzavrene_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ROKY_UZAVRENE') || '[]').map(Number); } catch (e) { return []; }
+}
+function jeRokUzavreny_(rok) { return Number(rok) < 2026 || rokyUzavrene_().indexOf(Number(rok)) >= 0; }
+function nastavRok_(rok, uzavrit) {
+  rok = Number(rok);
+  if (!(rok >= 2026 && rok <= 2100)) throw new Error('Neplatný rok.');
+  if (uzavrit) {
+    const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')), dk = pripravListDoklady_(ss);
+    const v = dk.getLastRow() > 1 ? dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues() : [];
+    if (v.some(r => r[DK.DAVKA - 1] && !r[DK.ZAUCTOVANO - 1] && zarazeni_(r).slice(0, 4) === String(rok))) throw new Error('Rok ' + rok + ' má nepotvrzenou dávku do POHODY. Nejdřív ji potvrďte nebo zrušte.');
+  }
+  const r = rokyUzavrene_().filter(x => x !== rok);
+  if (uzavrit) r.push(rok);
+  PropertiesService.getScriptProperties().setProperty('ROKY_UZAVRENE', JSON.stringify(r.sort()));
+}
+
+/** Proč doklad nejde zaúčtovat (prázdné = jde). */
+function procNezauctovat_(r) {
+  if (!prop_('OSTRY_PROVOZ', true)) return 'aplikace ještě není vynulovaná pro ostrý provoz';
+  if (String(r[DK.STAV - 1]) !== 'Hotovo') return 'není zpracovaný';
+  if (r[DK.KONTROLA - 1] !== 'Zkontrolováno') return 'není zkontrolovaný';
+  if (moznaDuplicita_(r)) return 'možná duplicita';
+  if (r[DK.ZAUCTOVANO - 1]) return 'už je zaúčtovaný';
+  if (r[DK.DAVKA - 1]) return 'už je v dávce';
+  const z = zarazeni_(r);
+  if (z > den_(new Date())) return 'DUZP v budoucnu';
+  if (jeRokUzavreny_(z.slice(0, 4))) return 'rok ' + z.slice(0, 4) + ' je uzavřený';
+  return '';
+}
+
+function radkyDokladu_(dk, podminka) {
+  if (dk.getLastRow() < 2) return [];
+  return dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues().map((r, i) => ({ r, radek: i + 2 })).filter(x => x.r[DK.DOKLAD - 1] && podminka(x.r));
+}
+
+/** Nová dávka exportu: buď celá, nebo nic. Doklady jen jednoho roku. Vrátí označení dávky. */
+function vytvorDavku_(doklady) {
+  const dk = pripravListDoklady_(SpreadsheetApp.openById(prop_('SPREADSHEET_ID')));
+  const chci = new Set(doklady.map(String));
+  const radky = radkyDokladu_(dk, r => chci.has(String(r[DK.DOKLAD - 1])));
+  if (!radky.length || radky.length !== chci.size) throw new Error('Seznam dokladů se mezitím změnil. Dejte ↻ Obnovit a zkuste to znovu.');
+  const vady = radky.map(({ r }) => [r[DK.DOKLAD - 1], procNezauctovat_(r)]).filter(x => x[1]);
+  if (vady.length) throw new Error('Dávka nevznikla: ' + vady.slice(0, 5).map(x => x[0] + ' (' + x[1] + ')').join(', '));
+  if (new Set(radky.map(({ r }) => zarazeni_(r).slice(0, 4))).size > 1) throw new Error('Jedna dávka smí obsahovat jen doklady jednoho roku.');
+  const davka = 'LUX ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+  radky.forEach(({ radek }) => dk.getRange(radek, DK.DAVKA).setNumberFormat('@').setValue(davka));
+  return davka;
+}
+
+/** Import do POHODY prošel → doklady dávky jsou zaúčtované, soubory se přesunou do <rok>/ZAÚČTOVANÉ/<měsíc>. */
+function potvrdDavku_(davka) {
+  const dk = pripravListDoklady_(SpreadsheetApp.openById(prop_('SPREADSHEET_ID')));
+  const radky = radkyDokladu_(dk, r => davka && String(r[DK.DAVKA - 1]) === String(davka) && !r[DK.ZAUCTOVANO - 1]);
+  if (!radky.length) throw new Error('Dávka nenalezena. Dejte ↻ Obnovit.');
+  zauctujRadky_(dk, radky);
+}
+
+function zauctujRadky_(dk, radky) {
+  // Nejdřív ověřit, že do složek jde zapisovat – jinak se nezaúčtuje nic
+  new Set(radky.map(({ r }) => zarazeni_(r).slice(0, 7).replace('-', '/'))).forEach(slozkaStavu_);
+  const ted = new Date();
+  radky.forEach(({ radek }) => dk.getRange(radek, DK.ZAUCTOVANO).setValue(ted));
+  naplanujSrovnani_();
+}
+
+function zrusDavku_(davka) {
+  const dk = pripravListDoklady_(SpreadsheetApp.openById(prop_('SPREADSHEET_ID')));
+  radkyDokladu_(dk, r => davka && String(r[DK.DAVKA - 1]) === String(davka) && !r[DK.ZAUCTOVANO - 1])
+    .forEach(({ radek }) => dk.getRange(radek, DK.DAVKA).setValue(''));
+}
+
+/** Vít zaúčtuje jednotlivý doklad mimo dávku (zapsaný v POHODĚ ručně), nebo zaúčtování zruší (ok = false). */
 function nastavZauctovani_(doklady, ok) {
-  const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
-  const dk = pripravListDoklady_(ss);
-  if (dk.getLastRow() < 2) return 0;
-  const hledane = new Set(doklady.map(String));
-  const cisla = dk.getRange(2, DK.DOKLAD, dk.getLastRow() - 1, 1).getValues();
-  const rozsah = dk.getRange(2, DK.ZAUCTOVANO, dk.getLastRow() - 1, 1);
-  const hodnoty = rozsah.getValues();
-  let n = 0;
-  cisla.forEach((c, i) => { if (hledane.has(String(c[0]))) { hodnoty[i][0] = ok ? new Date() : ''; n++; } });
-  rozsah.setValues(hodnoty);
-  return n;
+  const dk = pripravListDoklady_(SpreadsheetApp.openById(prop_('SPREADSHEET_ID')));
+  const chci = new Set(doklady.map(String));
+  const radky = radkyDokladu_(dk, r => chci.has(String(r[DK.DOKLAD - 1])));
+  if (ok) {
+    const vady = radky.map(({ r }) => [r[DK.DOKLAD - 1], procNezauctovat_(r)]).filter(x => x[1]);
+    if (vady.length) throw new Error('Nejde zaúčtovat: ' + vady.slice(0, 5).map(x => x[0] + ' (' + x[1] + ')').join(', '));
+    zauctujRadky_(dk, radky);
+    return radky.length;
+  }
+  radky.forEach(({ r }) => { if (r[DK.ZAUCTOVANO - 1] && jeRokUzavreny_(zarazeni_(r).slice(0, 4))) throw new Error('Rok ' + zarazeni_(r).slice(0, 4) + ' je uzavřený.'); });
+  radky.filter(({ r }) => r[DK.ZAUCTOVANO - 1]).forEach(({ radek }) => { dk.getRange(radek, DK.ZAUCTOVANO).setValue(''); dk.getRange(radek, DK.DAVKA).setValue(''); });
+  naplanujSrovnani_();
+  return radky.length;
+}
+
+// ============================================================================
+// SLOŽKY NA DISKU – soubory přesouvá jen aplikace podle stavu dokladu (odkazy na soubory se nemění)
+//   složka aplikace: 1 Ke kontrole, 2 Schválené, Duplicity, Vrácené (pro všechny roky)
+//   Můj disk / <rok> / ZAÚČTOVANÉ… / <měsíc>
+// ============================================================================
+const SLOZKY_STAVU = { kontrola: '1 Ke kontrole', schvalene: '2 Schválené', duplicity: 'Duplicity', vracene: 'Vrácené' };
+
+function podslozka_(rodic, nazev, hledat) {
+  const it = rodic.getFolders();
+  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && (hledat ? hledat(f.getName()) : f.getName() === nazev)) return f; }
+  return rodic.createFolder(nazev);
+}
+
+/** Složka podle klíče: 'kontrola' | 'schvalene' | 'duplicity' | 'vracene' | '2027/01' (zaúčtované). ID se pamatuje, takže přejmenování nevadí. */
+function slozkaStavu_(klic) {
+  const props = PropertiesService.getScriptProperties();
+  const koren = korenovaSlozka_();
+  let mapa = {};
+  try { mapa = JSON.parse(props.getProperty('SLOZKY_ID') || '{}'); } catch (e) { mapa = {}; }
+  if (mapa.koren !== koren.getId()) mapa = { koren: koren.getId() };   // zvolena jiná složka aplikace
+  if (mapa[klic]) { try { const f = DriveApp.getFolderById(mapa[klic]); if (!f.isTrashed()) return f; } catch (e) { /* smazaná → založit znovu */ } }
+  let f;
+  if (SLOZKY_STAVU[klic]) f = podslozka_(koren, SLOZKY_STAVU[klic]);
+  else {
+    const m = /^(\d{4})\/(\d{2})$/.exec(klic);
+    if (!m) throw new Error('Neznámá složka ' + klic);
+    if (jeRokUzavreny_(m[1])) throw new Error('Rok ' + m[1] + ' je uzavřený.');
+    try {
+      const rok = podslozka_(DriveApp.getRootFolder(), m[1]);
+      const zauct = podslozka_(rok, 'ZAÚČTOVANÉ', n => /^ZAÚČTOVANÉ/i.test(n.normalize('NFC')));   // i „ZAÚČTOVANÉ - pouze pro čtení“
+      f = podslozka_(zauct, m[2]);
+    } catch (e) { throw new Error('Do složky ' + m[1] + ' / ZAÚČTOVANÉ na Disku nejde zapisovat (' + String(e.message || e).slice(0, 100) + '). Nic nebylo zaúčtováno.'); }
+  }
+  mapa[klic] = f.getId();
+  props.setProperty('SLOZKY_ID', JSON.stringify(mapa));
+  return f;
+}
+
+function mistoDokladu_(r) {
+  if (r[DK.STAV - 1] === 'Duplicita') return 'duplicity';
+  if (r[DK.KONTROLA - 1] === 'Vráceno') return 'vracene';
+  if (r[DK.ZAUCTOVANO - 1]) return zarazeni_(r).slice(0, 7).replace('-', '/');
+  return r[DK.KONTROLA - 1] === 'Zkontrolováno' ? 'schvalene' : 'kontrola';
+}
+
+/** Přesune soubory, které neleží tam, kam podle stavu patří. Co se nestihne nebo nepovede, zkusí příště (nejvýš 5×). */
+function srovnejSlozky_(ss, limitMs) {
+  if (!prop_('OSTRY_PROVOZ', true)) return false;   // před vynulováním se zkušební doklady nikam nepřesouvají
+  const cache = CacheService.getScriptCache();
+  if (cache.get('srovnani_bezi')) return false;
+  cache.put('srovnani_bezi', '1', 330);
+  const zacatek = Date.now();
+  let zbyva = false;
+  try {
+    const dk = pripravListDoklady_(ss);
+    const chyby = [];
+    const kPresunu = radkyDokladu_(dk, r => {
+      const st = String(r[DK.STAV - 1]);
+      return (st === 'Hotovo' || st === 'Duplicita') && String(r[DK.MISTO - 1]) !== mistoDokladu_(r);   // rozpracované nechat být
+    });
+    for (const { r, radek } of kPresunu) {
+      const cil = mistoDokladu_(r), m = /^chyba (\d+) (.*)$/.exec(String(r[DK.MISTO - 1]));
+      const pokus = m && m[2] === cil ? Number(m[1]) : 0;
+      if (pokus >= 5) { chyby.push(r[DK.DOKLAD - 1]); continue; }
+      if (Date.now() - zacatek > limitMs) { zbyva = true; break; }
+      let vysledek = cil;
+      try {
+        const slozka = slozkaStavu_(cil), idS = idZOdkazu_(r[DK.SOUBOR - 1]), idO = idZOdkazu_(r[DK.ORIGINAL - 1]);
+        if (idS) DriveApp.getFileById(idS).moveTo(slozka);
+        if (idO && idO !== idS) DriveApp.getFileById(idO).moveTo(podslozka_(slozka, 'originály'));
+      } catch (e) { vysledek = 'chyba ' + (pokus + 1) + ' ' + cil; }
+      // Stav se mohl mezitím změnit: zapsat jen umístění, a jen když řádek pořád patří tomuto dokladu
+      if (String(dk.getRange(radek, DK.DOKLAD).getValue()) === String(r[DK.DOKLAD - 1])) dk.getRange(radek, DK.MISTO).setValue(vysledek);
+    }
+    PropertiesService.getScriptProperties().setProperty('SLOZKY_STAV', chyby.length ? 'Soubor se nepodařilo přesunout: ' + chyby.slice(0, 10).join(', ') : '');
+  } finally { cache.remove('srovnani_bezi'); }
+  return zbyva;
+}
+
+/** Spouští časovač krátce po změně stavu dokladu. */
+function srovnatSlozky() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'srovnatSlozky').forEach(t => ScriptApp.deleteTrigger(t));
+  if (srovnejSlozky_(SpreadsheetApp.openById(prop_('SPREADSHEET_ID')), 4 * 60 * 1000)) naplanujSrovnani_();
+}
+function naplanujSrovnani_() {
+  try {
+    if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'srovnatSlozky')) return;
+    ScriptApp.newTrigger('srovnatSlozky').timeBased().after(10 * 1000).create();
+  } catch (e) { /* přesune pravidelný běh každých 15 minut */ }
 }
 
 /** Účetní: vyřazené duplicity trvale smaže z evidence (listy) i z Disku. Jiné doklady nesmaže. */
@@ -1573,6 +1764,7 @@ function obnovitVraceny_(p) {
   dk.getRange(i + 2, DK.KONTROLA).setValue('');
   dk.getRange(i + 2, DK.KONTROLA_DNE).setValue('');
   mesiceZastarale_();
+  naplanujSrovnani_();
 }
 
 /**

@@ -1,5 +1,5 @@
-// VERZE 2026-12-29 15:20 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-29 15:20';
+// VERZE 2026-12-30 15:30 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-30 15:30';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -85,6 +85,74 @@ function nastavit() {
 // vložit do editoru, uložit, Implementovat → Spravovat implementace → ✎ → Nová verze.
 // ============================================================================
 // ============================================================================
+// VYNULOVÁNÍ PŘED OSTRÝM PROVOZEM – jednou, z editoru: vybrat „vynulovatPredOstrymProvozem“ → Spustit
+// 1. uloží kopii celé tabulky, 2. soubory evidovaných dokladů ve složce aplikace dá do koše (30 dní obnovitelné),
+// 3. smaže doklady, zakázky, odesílatele, závazky, potvrzené platby a historii e-mailů. Další doklad bude D00001.
+// Zůstane: organizace s IČO, odkazy ADMIN, Účetní (Dalibor i Vít) a BIG BOSS, klíč Gemini, e-maily, upozornění.
+// Soubory mimo složku aplikace (např. 2026 / NEZAÚČTOVANÉ doklady) se nikdy nedotkne. Podruhé už nejde spustit.
+// ============================================================================
+function vynulovatPredOstrymProvozem() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('OSTRY_PROVOZ')) throw new Error('Vynulování už proběhlo ' + props.getProperty('OSTRY_PROVOZ') + ', znovu nejde spustit (smazalo by ostré doklady).');
+  const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  const koren = korenovaSlozka_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30 * 1000);
+  try {
+    const cas = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    const zaloha = DriveApp.getFileById(ss.getId()).makeCopy('ZÁLOHA před ostrým provozem ' + cas, koren);
+    Logger.log('Záloha tabulky: ' + zaloha.getUrl());
+
+    let vKosi = 0; const ponechane = [];
+    zaevidovaneSoubory_(ss).forEach(id => {
+      let f;
+      try { f = DriveApp.getFileById(id); if (f.isTrashed()) return; } catch (e) { return; }   // už neexistuje
+      if (id !== ss.getId() && jeVeSlozceAplikace_(f, koren.getId())) { f.setTrashed(true); vKosi++; } else ponechane.push(f.getName());
+    });
+
+    [LIST_PRIJEM, LIST_DOKLADY, LIST_POLOZKY, LIST_OZNAMENI, LIST_POTVRZENE, LIST_ZAVAZKY, LIST_ZAKAZKY].forEach(n => {
+      const sh = ss.getSheetByName(n);
+      if (!sh || sh.getLastRow() < 2) return;
+      const radku = sh.getLastRow() - 1;
+      sh.insertRowsAfter(sh.getMaxRows(), radku);   // v listu musí zůstat prázdné řádky (i s formátem)
+      sh.deleteRows(2, radku);
+    });
+
+    const od = ss.getSheetByName(LIST_ODESILATELE);
+    ['ZKRATKY', 'ZAKAZKY_VSE', 'POSLEDNI_DOKLAD', 'AI_POSLEDNI_CHYBA', 'UPOZ_POSLEDNI', 'UPOZ_NAPOSLEDY', 'KLIENT_POSLEDNI', 'DUPLICITY_STAV', 'SLOZKY_STAV']
+      .forEach(k => props.deleteProperty(k));
+    if (od && od.getLastRow() > 1) {
+      const n = od.getLastRow() - 1;
+      [OD.POSLEDNI, OD.OSOBY, OD.SLOZKA, OD.ODKAZ].forEach(c => od.getRange(2, c, n, 1).clearContent());
+      od.getRange(2, OD.JMENO, n, 1).getValues().forEach((j, i) => {
+        if (!String(j[0]).trim()) return;
+        od.getRange(i + 2, OD.POCET).setValue(0);
+        od.getRange(i + 2, OD.KOD).setValue(novyKod_());   // staré zkušební odkazy odesílatelů přestanou platit
+        doplnRadek_(od, i + 2);
+      });
+    }
+    prepocitejMesice_(ss);
+    ['kontrola', 'schvalene', 'duplicity', 'vracene'].forEach(slozkaStavu_);
+    props.setProperty('OSTRY_PROVOZ', cas);
+    Logger.log('Hotovo. Do koše přesunuto souborů: ' + vKosi + '. Další doklad bude D00001.');
+    if (ponechane.length) Logger.log('Mimo složku aplikace, ponecháno: ' + ponechane.join(', '));
+    Logger.log('Složka aplikace: ' + koren.getName() + '  ' + koren.getUrl());
+  } finally { lock.releaseLock(); }
+}
+
+/** Leží soubor (i hlouběji) ve složce aplikace a zároveň ne v NEZAÚČTOVANÝCH? */
+function jeVeSlozceAplikace_(f, korenId) {
+  let it = f.getParents();
+  for (let i = 0; i < 10 && it.hasNext(); i++) {
+    const s = it.next();
+    if (/^NEZAÚČTOVANÉ/i.test(s.getName().normalize('NFC'))) return false;
+    if (s.getId() === korenId) return true;
+    it = s.getParents();
+  }
+  return false;
+}
+
+// ============================================================================
 // API APLIKACE LUX ADMIN (volá Prijem.gs → doPost)
 // ============================================================================
 function apiSprava_(p) {
@@ -150,13 +218,9 @@ function apiSprava_(p) {
       return prehled_(sh);
     }
     case 'sprava_smazat': {
-      // Jen organizace bez dokladů (např. omylem založená). Prázdná složka jde do koše.
+      // Jen organizace bez dokladů (např. omylem založená)
       const r = radekPodleKodu_(sh, p.k);
       if (Number(sh.getRange(r, OD.POCET).getValue()) > 0) throw new Error('Organizace už má doklady, nejde smazat. Můžete ji vypnout (Aktivní).');
-      try {
-        const id = (/folders\/([A-Za-z0-9_-]+)/.exec(sh.getRange(r, OD.SLOZKA).getValue()) || [])[1];
-        if (id) { const f = DriveApp.getFolderById(id); if (!f.getFiles().hasNext() && !f.getFolders().hasNext()) f.setTrashed(true); }
-      } catch (e) { /* složka zůstane */ }
       sh.deleteRow(r);
       return prehled_(sh);
     }
@@ -175,6 +239,10 @@ function apiSprava_(p) {
     case 'sprava_ucetni_novy': {
       // Nový odkaz pro účetní (starý přestane fungovat)
       props.setProperty('UCETNI_TOKEN', novyKod_());
+      return prehled_(sh);
+    }
+    case 'sprava_vit_novy': {
+      props.setProperty('UCETNI_VIT_TOKEN', novyKod_());
       return prehled_(sh);
     }
     case 'sprava_email': {
@@ -266,7 +334,7 @@ function prehled_(sh) {
   try { klient = stavKlienta_(); } catch (e) { /* Platby.gs ještě není vložený */ }
   let zakazky = '';
   try { zakazky = typeof odkazZakazek_ === 'function' ? odkazZakazek_() : ''; } catch (e) { /* Zakazky.gs ještě není vložený */ }
-  return { odesilatele, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ai: stavAi_(), verze: verzeServeru_(), klient, zakazky };
+  return { odesilatele, slozka, maxMb: cfg_().maxMb, ucetni: odkazUcetni_(), ucetniVit: odkazUcetni_(true), ai: stavAi_(), verze: verzeServeru_(), klient, zakazky };
 }
 
 /** Ruční závazky a potvrzení klienta pro záložku Platby (bez Platby.gs prázdné). */
@@ -275,23 +343,44 @@ function platbyProUcetni_(ss) {
   try { return { zavazky: zavazkyVse_(ss), potvrzene: potvrzeneDoklady_(ss) }; } catch (e) { return { zavazky: null, potvrzene: {}, chybaPlateb: String(e.message || e) }; }
 }
 
-/** Odkaz do aplikace pro účetní (jen prohlížení dokladů). */
-function odkazUcetni_() {
+/** Odkaz do LUX Účetní: Dalibor (UCETNI_TOKEN – kontrola a schvalování) nebo Vít (UCETNI_VIT_TOKEN – navíc dávky do POHODY a zaúčtování). */
+function odkazUcetni_(proVita) {
   const props = PropertiesService.getScriptProperties();
-  let t = props.getProperty('UCETNI_TOKEN');
-  if (!t) { t = novyKod_(); props.setProperty('UCETNI_TOKEN', t); }
+  const klic = proVita ? 'UCETNI_VIT_TOKEN' : 'UCETNI_TOKEN';
+  let t = props.getProperty(klic);
+  if (!t) { t = novyKod_(); props.setProperty(klic, t); }
   const m = /script\.google\.com\/(?:a\/macros\/([^\/]+)\/|macros\/)s\/([A-Za-z0-9_-]+)\/exec/.exec(adresaAplikace_());
   if (!m) return '';
   return ADRESA_APLIKACE + 'ucetni.html?s=' + m[2] + (m[1] ? '&d=' + encodeURIComponent(m[1]) : '') + '&u=' + t;
 }
 
 // ============================================================================
-// API APLIKACE PRO ÚČETNÍ (jen čtení)
+// API APLIKACE LUX ÚČETNÍ
 // ============================================================================
 function apiUcetni_(p) {
-  const t = PropertiesService.getScriptProperties().getProperty('UCETNI_TOKEN');
-  if (!t || p.u !== t) throw new Error('Přístup odepřen. Odkaz je neplatný, požádejte správce o nový.');
+  const pr = PropertiesService.getScriptProperties();
+  const role = !p.u ? '' : p.u === pr.getProperty('UCETNI_VIT_TOKEN') ? 'vit' : p.u === pr.getProperty('UCETNI_TOKEN') ? 'kontrola' : '';
+  if (!role) throw new Error('Přístup odepřen. Odkaz je neplatný, požádejte správce o nový.');
+  const JEN_VIT = ['ucetni_zauctovat', 'ucetni_davka', 'ucetni_davka_potvrdit', 'ucetni_davka_zrusit', 'ucetni_rok'];
+  if (JEN_VIT.indexOf(p.akce) >= 0 && role !== 'vit') throw new Error('Export a zaúčtování jsou jen v odkazu pro Víta (LUX ADMIN → Nastavení).');
+  const data = provedUcetni_(p);
+  data.role = role;
+  return data;
+}
+
+function provedUcetni_(p) {
   switch (p.akce) {
+    case 'ucetni_davka': case 'ucetni_davka_potvrdit': case 'ucetni_davka_zrusit': case 'ucetni_rok': {   // Zpracovani.gs
+      const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
+      let davka = '';
+      try {
+        if (p.akce === 'ucetni_davka') davka = vytvorDavku_((p.doklady || []).slice(0, 500));
+        if (p.akce === 'ucetni_davka_potvrdit') potvrdDavku_(p.davka);
+        if (p.akce === 'ucetni_davka_zrusit') zrusDavku_(p.davka);
+        if (p.akce === 'ucetni_rok') nastavRok_(p.rok, !!p.uzavrit);
+      } finally { lock.releaseLock(); }
+      return Object.assign(prehledUcetni_(), { davkaNova: davka });
+    }
     case 'ucetni_kontrola': {
       const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
       try { nastavKontrolu_((p.doklady || []).slice(0, 500), !!p.ok); } finally { lock.releaseLock(); }
@@ -402,7 +491,7 @@ function prehledUcetni_() {
   const zakazky = typeof nazvyZakazek_ === 'function' ? nazvyZakazek_(ss) : {};   // Zakazky.gs: ID → název
   return { doklady, zakazky, slozka, oznameni: historieOznameni_(ss), emaily: Object.keys(emaily),
     ai: !!prop_('GEMINI_KLIC', true), organizace: organizaceProUcetni_(sh), zkratky: zkratky_(), upozorneni: upozorneni_(),
-    server: { duplicity: prop_('DUPLICITY_STAV', true) || '' }, ...platbyProUcetni_(ss) };
+    server: { duplicity: prop_('DUPLICITY_STAV', true) || '', slozky: prop_('SLOZKY_STAV', true) || '' }, rokyUzavrene: rokyUzavrene_(), ...platbyProUcetni_(ss) };
 }
 
 function zkratky_() {
@@ -611,12 +700,8 @@ function doplnRadek_(sh, radek) {
     sh.getRange(radek, OD.KOD).setValue(kod);
   }
   sh.getRange(radek, OD.ODKAZ).setValue(odkazOdesilatele_(kod) || 'Odkaz vznikne po přihlášení do LUX ADMIN');
-  if (!sh.getRange(radek, OD.SLOZKA).getValue()) {
-    const koren = korenovaSlozka_();
-    const nazev = jmeno.replace(/[\/\\]/g, '-');
-    const it = koren.getFoldersByName(nazev);
-    sh.getRange(radek, OD.SLOZKA).setValue((it.hasNext() ? it.next() : koren.createFolder(nazev)).getUrl());
-  }
+  // Složka je pro všechny společná: 1 Ke kontrole
+  if (!sh.getRange(radek, OD.SLOZKA).getValue()) sh.getRange(radek, OD.SLOZKA).setValue(slozkaStavu_('kontrola').getUrl());
 }
 
 function prepisOdkazy_() {
@@ -742,7 +827,6 @@ function prejmenujOrganizaci_(sh, r, nove) {
   }
   sh.getRange(r, OD.JMENO).setValue(nove);
   if (!stare || stare === nove) return;
-  try { const id = (/folders\/([A-Za-z0-9_-]+)/.exec(sh.getRange(r, OD.SLOZKA).getValue()) || [])[1]; if (id) DriveApp.getFolderById(id).setName(nove.replace(/[\/\\]/g, '-')); } catch (e) { /* složka zůstane */ }
   const ss = sh.getParent();
   [[LIST_PRIJEM, PR.KDO], ['Doklady', 3], ['Položky', 2], ['Oznámení', 2]].forEach(([nazev, sl]) => {
     const l = ss.getSheetByName(nazev);

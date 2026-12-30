@@ -150,6 +150,7 @@
     .dok .jemne.qrBtn { color: #13253d; border-color: #13253d; }
     .exportBox { border: 1px solid #c9d1da; border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; background: #fafbfc; }
     .exportBox h2 { margin: 0 0 8px; font-size: 1.02rem; }
+    .davka { border-top: 1px solid #e3e6ea; padding: 8px 0; } .davka p { margin: 0 0 6px; font-size: .88rem; }
     .exportMrizka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; align-items: end; }
     .exportMrizka label { font-size: .78rem; color: var(--seda); }
     .exportMrizka select, .exportMrizka input[type=text] { width: 100%; padding: 7px 8px; border: 1px solid #d0d7de; border-radius: 8px; font: inherit; font-size: .9rem; background: #fff; }
@@ -191,7 +192,7 @@
       <div class="akce">
         <button type="button" class="odesBtn" id="odesBtn" title="Nastavení: upozornění a zkratky">⚙️ Nastavení</button>
         <a class="tlacitko vedlejsi male" id="slozka" target="_blank" hidden>📁 Složka na Disku</a>
-        <button class="tlacitko vedlejsi male" id="exportBtn" title="Soubor XML pro POHODU: Soubor → Datová komunikace → XML import/export">⬇ Export do POHODY</button>
+        <button class="tlacitko vedlejsi male" id="exportBtn" title="Dávka XML pro POHODU: Soubor → Datová komunikace → XML import/export" hidden>⬇ Export do POHODY</button>
         <button class="tlacitko hlavni male" id="obnovit">↻ Obnovit</button>
       </div>
     </div>
@@ -199,14 +200,13 @@
     <div class="exportBox" id="exportBox" hidden>
       <h2>⬇ Export do POHODY</h2>
       <div class="exportMrizka">
-        <div><label for="exObdobi">Období (datum dokladu)</label><select id="exObdobi" autocomplete="off"></select></div>
+        <div><label for="exObdobi">Období (datum odpočtu / doručení)</label><select id="exObdobi" autocomplete="off"></select></div>
         <div><label for="exPokladna">Zkratka pokladny v POHODĚ (pro hotovost)</label><input type="text" id="exPokladna" maxlength="19" placeholder="HP"></div>
-        <label class="prepinac"><input type="checkbox" id="exJenNove" checked> Jen doklady, které ještě nejsou zaúčtované</label>
-        <label class="prepinac"><input type="checkbox" id="exOznacit" checked> Po stažení označit doklady jako zaúčtované</label>
       </div>
       <p class="rada" id="exSouhrn"></p>
-      <div><button class="tlacitko hlavni male" id="exStahnout">⬇ Stáhnout XML</button> <button class="tlacitko vedlejsi male" id="exZavrit">Zavřít</button></div>
-      <p class="rada">V POHODĚ: <b>Soubor → Datová komunikace → XML import/export</b> → Nový → Import dokladů → vybrat stažený soubor. Faktury a platby kartou přijdou do Přijatých faktur, předpisy do Ostatních závazků, hotovost do Pokladny. Účet dodavatele je vyplněný pro příkaz k úhradě.</p>
+      <div><button class="tlacitko hlavni male" id="exStahnout">⬇ Vytvořit dávku a stáhnout XML</button> <button class="tlacitko vedlejsi male" id="exZavrit">Zavřít</button></div>
+      <div id="exDavky"></div>
+      <p class="rada">V POHODĚ: <b>Soubor → Datová komunikace → XML import/export</b> → vybrat stažený soubor a zatrhnout <b>Kontrola duplicity dávek</b>. Teprve když import projde, klepněte tady na <b>✓ Import prošel</b>: doklady se zaúčtují a soubory se přesunou do složky ZAÚČTOVANÉ. Faktury a platby kartou přijdou do Přijatých faktur, předpisy do Ostatních závazků, hotovost do Pokladny.</p>
     </div>
     <div class="zalozky">
       <button data-zalozka="hotovost" class="aktivni">Hotovostní doklady <span data-pocet="hotovost"></span></button>
@@ -249,7 +249,7 @@
         <input type="search" id="hledat" placeholder="Hledat…" title="Hledat (číslo, dodavatel…)">
       </div>
       <div class="legenda">
-        <span class="jenKontrola" style="--b:#d1453b">nečitelné / chybí údaj</span><span class="jenKontrola" style="--b:#e8a33a">ověřit (nejistota, duplicita…)</span><span style="--b:#3c9a52">schváleno k proplacení</span>
+        <span class="jenKontrola" style="--b:#d1453b">nečitelné / chybí údaj</span><span class="jenKontrola" style="--b:#e8a33a">ověřit (nejistota, duplicita…)</span><span style="--b:#3c9a52">zkontrolováno / schváleno</span>
       </div>
       <p class="kdo" id="souhrn"></p>
       <p class="rada" id="radaRezim"></p>
@@ -278,6 +278,7 @@
     <div id="z-odesilatele" hidden>
       <h2 style="margin:4px 0 6px;font-size:1.05rem">⚙️ Nastavení</h2>
       <div class="skupina" id="upozorneni" style="margin:0 0 18px"></div>
+      <div id="roky" hidden style="margin:0 0 18px"></div>
       <h3 style="margin:0 0 6px;font-size:.98rem">Zkratky</h3>
       <p class="rada" style="margin-top:0">Krátký název firmy nebo osoby (např. LUX, JN), u dokladů se ukáže místo celého jména. Uloží se sám.<br>
         Odesílatele přidává a odebírá Kolja v aplikaci LUX BIG BOSS (Zakázky a lidé), nebo Vít v LUX ADMIN.</p>
@@ -299,16 +300,18 @@ const DRUH = { hotovost: 'Hotovost', karta: 'Platba kartou', faktura: 'Faktura',
 /** Zaplaceno na místě (hotově nebo kartou): neschvaluje se, jen zaúčtuje. */
 const naMiste = druh => druh === 'hotovost' || druh === 'karta';
 let data = null, vyber = [];
+/** Odkaz pro Víta: navíc dávky do POHODY a zaúčtování (server to hlídá také). */
+const jeVit = () => !!data && data.role === 'vit';
 const REZIMY = ['hotovost', 'karta', 'faktury', 'platby', 'zauctovane', 'duplicity', 'vracene'];
 let rezim = 'hotovost';
 const RADY = {
-  hotovost: 'Paragony a účtenky zaplacené hotově. Po zaúčtování do účetní knihy klepněte pod částkou na <b>Zaúčtovat?</b>, doklad se přesune do Zaúčtovaných.',
-  karta: 'Paragony a účtenky zaplacené platební kartou. Po zaúčtování do účetní knihy klepněte pod částkou na <b>Zaúčtovat?</b>, doklad se přesune do Zaúčtovaných.',
-  faktury: 'Faktury, předpisy a smlouvy. Nejdřív <b>Schválit k proplacení</b> (sestavu dostane e-mailem jen Kolja, denně kolem 15:00 nebo hned tlačítkem dole), po zaúčtování <b>Zaúčtovat?</b>.',
+  hotovost: 'Paragony a účtenky zaplacené hotově. Zkontrolujte přečtené údaje a klepněte na <b>Údaje souhlasí</b>. Bez toho doklad nejde do POHODY.',
+  karta: 'Paragony a účtenky zaplacené platební kartou. Zkontrolujte přečtené údaje a klepněte na <b>Údaje souhlasí</b>. Bez toho doklad nejde do POHODY.',
+  faktury: 'Faktury, předpisy a smlouvy. Nejdřív <b>Schválit k proplacení</b> (sestavu dostane e-mailem jen Kolja, denně kolem 15:00 nebo hned tlačítkem dole). Schválené doklady pak Vít převede do POHODY.',
   duplicity: 'Doklady vyřazené jako jisté duplicity (stejné číslo, dodavatel i částka). Nepočítají se do součtů. <b>Smazat trvale</b> je odstraní z evidence i z Disku.',
   vracene: 'Doklady vrácené odesílatelům k opravě (odešel jim e-mail s důvodem). Nepočítají se do součtů. Opravený doklad odesílatel pošle znovu jako nový. <b>↩ Obnovit</b> vrátí doklad do evidence, <b>Smazat trvale</b> ho odstraní z evidence i z Disku.',
   platby: 'Platební kalendář: neuhrazené faktury a předpisy <b>schválené k proplacení</b> a vystavené na tuto účetní jednotku, podle splatnosti. Neschválené a doklady s jiným nebo chybějícím IČO odběratele sem nepatří. <b>QR platba</b> ukáže kód pro bankovní aplikaci. Zaplacené faktury zmizí samy po načtení výpisu z banky (připravuje se). Chybí-li účet nebo splatnost, doplňte je přes <b>✎ Opravit údaje</b>.',
-  zauctovane: 'Zaúčtované doklady jsou jen ke čtení. Změna přes <b>✎ Upravit</b>, omyl vrátíte tlačítkem <b>↶ Vrátit mezi nezaúčtované</b>.',
+  zauctovane: 'Zaúčtované doklady jsou jen ke čtení. Soubory jsou na Disku ve složce ZAÚČTOVANÉ podle roku a měsíce. Omyl vrátí Vít tlačítkem <b>↶ Vrátit mezi nezaúčtované</b>.',
 };
 const otevrene = new Set();
 
@@ -326,7 +329,7 @@ if (!p.s || !p.u) {
   $('obnovit').onclick = () => volej('ucetni_prehled', {}, $('obnovit'));
   $('exportBtn').onclick = () => { const b = $('exportBox'); b.hidden = !b.hidden; if (!b.hidden) pripravExport(); };
   $('exZavrit').onclick = () => { $('exportBox').hidden = true; };
-  ['exObdobi', 'exJenNove'].forEach(id => $(id).addEventListener('input', souhrnExportu));
+  $('exObdobi').addEventListener('input', souhrnExportu);
   $('exPokladna').addEventListener('input', () => { localStorage.setItem('lux-pokladna', $('exPokladna').value.trim()); souhrnExportu(); });
   $('exStahnout').onclick = ev => stahnoutExport(ev.target);
   ['obdobi', 'druh', 'hledat', 'zakazka'].forEach(id => $(id).addEventListener('input', vykresli));
@@ -380,6 +383,8 @@ var nacita = 0;
 function stavServeru() {
   const sv = data && data.server;
   if (!sv) zprava('chyba', 'Server běží na starší verzi – je potřeba do Apps Scriptu vložit nové soubory (správce).');
+  else if (sv.slozky === undefined || !data.role) zprava('chyba', 'Na serveru jsou starší soubory, export do POHODY je do vložení nových vypnutý (správce).');
+  else if (sv.slozky) zprava('chyba', sv.slozky + '. Pošlete prosím tento text správci.');
   else if (/CHYBA/.test(sv.duplicity || '')) zprava('chyba', 'Kontrola duplicit selhala (' + sv.duplicity + '). Pošlete prosím tento text správci.');
 }
 // „Cizí měna (Kč)“ není cizí měna – nikde nezobrazovat (Kč = CZK)
@@ -517,6 +522,8 @@ function vykresliZakazky() {
 
 function vykresli() {
   if (!data) return;
+  $('exportBtn').hidden = !jeVit(); if (!jeVit()) $('exportBox').hidden = true;
+  if (!$('exportBox').hidden) pripravExport();
   if (data.slozka) { $('slozka').href = data.slozka.url; $('slozka').hidden = false; }
   vykresliJednotku();
   vykresliZakazky();
@@ -562,24 +569,28 @@ function radekDokladu(d, bezCasu) {
   const z = d.z;
   const el = document.createElement('div');
   const duplicita = !!(z && z.zpracovani === 'Duplicita');
-  const mozna = !duplicita && z && z.zpracovani === 'Hotovo' && !(z && z.zauctovano) && /Možná duplicita s D/.test((z && z.upozorneni) || '');
+  const mozna = !duplicita && z && z.zpracovani === 'Hotovo' && !z.zauctovano && !z.davka && !z.vraceno && !/^Vyřešeno: /.test(z.upozorneni || '') && /Možná duplicita s D/.test((z && z.upozorneni) || '');
   const zpracovano = z && (z.zpracovani === 'Hotovo' || duplicita);
   const zauctovano = !!(z && z.zauctovano);
   el.className = 'dok' + (duplicita ? ' dup' : (z && z.zavaznost && !zauctovano ? ' z' + z.zavaznost : '') + (z && z.kontrola ? ' ok' : '')) + (vybrany === d.doklad ? ' vybrany' : '');
   const stitek = duplicita ? '<span class="stitek duplicita">Duplicita</span>'
-    : zpracovano ? '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh] || 'Jiné') + '</span>' + stitekPdp(z) + (z.vraceno ? ' <span class="stitek vraceno">↩ Vráceno</span>' : '')
+    : zpracovano ? '<span class="stitek ' + z.druh + '">' + esc(DRUH[z.druh] || 'Jiné') + '</span>' + stitekPdp(z) + (z.vraceno ? ' <span class="stitek vraceno">↩ Vráceno</span>' : '') + (z.pozde ? ' <span class="stitek ceka" title="' + esc(textPozde(z)) + '">🕓 Pozdě doručený</span>' : '')
     : '<span class="stitek ceka">' + (d.stav !== 'Hotovo' ? esc(d.stav) : z && /^Chyba/.test(z.zpracovani) ? 'Nezpracováno' : 'Zpracovává se') + '</span>';
   const faktura = zpracovano && !naMiste(z.druh);
-  const aktivni = zpracovano && !duplicita && !z.vraceno && !zauctovano;   // lze schvalovat / zaúčtovat
+  const vDavce = !!(z && z.davka) && !zauctovano;
+  const aktivni = zpracovano && !duplicita && !z.vraceno && !zauctovano && !vDavce;   // lze schvalovat / zaúčtovat
   // Červený doklad (chybí částka, nečitelný, není to doklad…): nejde schválit ani zaúčtovat – jen opravit nebo vrátit
   const vadny = aktivni && !z.kontrola && Number(z.zavaznost) >= 2;
 
   // Pravý sloupec: částka a pod ní stav / další krok
   let prava = '<span class="kc">' + (zpracovano ? (z.mena && z.mena !== 'CZK' && typeof z.castka === 'number' ? z.castka + ' ' + esc(z.mena) : kc(z.castka)) : '') + '</span>';
-  if (faktura && z.kontrola) prava += '<button class="info-ok" data-a="zrusit" title="' + (z.oznameno ? 'Už oznámeno Koljovi' : 'Klepnutím zrušíte schválení') + '"' + (z.oznameno ? ' disabled' : '') + '>✓ Schváleno k proplacení ' + dt(z.kontrolaDne) + (z.oznameno ? ' · oznámeno' : '') + '</button>';
+  if (faktura && z.kontrola) prava += '<button class="info-ok" data-a="zrusit" title="' + (z.oznameno ? 'Už oznámeno Koljovi' : 'Klepnutím zrušíte schválení') + '"' + (z.oznameno || vDavce ? ' disabled' : '') + '>✓ Schváleno k proplacení ' + dt(z.kontrolaDne) + (z.oznameno ? ' · oznámeno' : '') + '</button>';
+  if (zpracovano && !faktura && z.kontrola && !zauctovano) prava += '<button class="info-ok" data-a="zrusit" title="Klepnutím potvrzení zrušíte"' + (vDavce ? ' disabled' : '') + '>✓ Údaje souhlasí ' + dt(z.kontrolaDne) + '</button>';
   if (vadny) prava += '<button class="jemne" data-a="upravit">✎ Opravit údaje</button><button class="jemne vratitHl" data-a="vratit">↩ Vrátit odesílateli</button>';
-  if (aktivni && !vadny && faktura && !z.kontrola) prava += '<button class="jemne schvalit" data-a="zkontrolovat">Schválit k proplacení</button>';
-  if (aktivni && !vadny && (!faktura || z.kontrola)) prava += '<button class="jemne" data-a="zauctovat">Zaúčtovat?</button>';
+  if (aktivni && !vadny && !z.kontrola && !mozna) prava += '<button class="jemne schvalit" data-a="zkontrolovat">' + (faktura ? 'Schválit k proplacení' : 'Údaje souhlasí') + '</button>';
+  if (aktivni && !z.kontrola && mozna && !vadny) prava += '<span class="info-zauc">Nejdřív rozhodněte o duplicitě</span>';
+  if (vDavce) prava += '<span class="info-zauc">📦 V dávce do POHODY</span>';
+  if (aktivni && z.kontrola && !mozna && jeVit()) prava += '<button class="jemne" data-a="zauctovat">Zaúčtovat?</button>';
   if (zauctovano) prava += '<span class="info-zauc">📗 Zaúčtováno ' + dt(z.zauctovano) + '</span>';
 
   el.innerHTML = '<div class="levo"><div class="r1">' + (bezCasu ? '' : '<span class="c">' + esc(d.cas) + '</span>') +
@@ -587,7 +598,7 @@ function radekDokladu(d, bezCasu) {
     // Řádek 1: o faktuře (dodavatel, popis). Účetní jednotka je vidět nahoře – u dokladu jen při výběru „Všechny“; kdo poslal jen drobně v řádku 2.
     '<span class="k">' + (zpracovano && z.dodavatel ? '<b>' + esc(z.dodavatel) + '</b>' : zpracovano ? '<b>Neznámý dodavatel</b>' : esc(d.nazev || '')) +
       (zpracovano && z.popis ? ' · ' + esc(z.popis) : '') + (d.stran > 1 ? ' · ' + d.stran + ' str.' : '') + '</span></div>' +
-    '<div class="r2">' + [zpracovano && z.datum ? 'ze dne ' + dt(z.datum) : '', zpracovano && z.splatnost && !naMiste(z.druh) ? 'splatnost ' + dt(z.splatnost) : '',
+    '<div class="r2">' + [zpracovano && z.datum ? 'ze dne ' + dt(z.datum) : '', zpracovano && z.pozde ? 'doručeno ' + dt(z.prijeti) : '', zpracovano && z.splatnost && !naMiste(z.druh) ? 'splatnost ' + dt(z.splatnost) : '',
       zpracovano && z.cislo ? 'č. ' + esc(z.cislo) : '', zpracovano && z.vs && z.vs !== z.cislo ? 'VS ' + esc(z.vs) : '', zpracovano && z.ico ? 'IČO ' + esc(z.ico) : '',
       zpracovano && z.uhrada ? esc(z.uhrada) : '', zpracovano ? infoPdp(z) : '', jednotka() || jednaJednotka ? '' : '<span title="' + esc(d.kdo) + '">' + esc(zkOrg(d.kdo)) + '</span>',
       d.posila ? '👤 <span title="' + esc(d.posila) + '">' + esc(zkOsoba(d.posila, d.kdo)) + '</span>' : '',
@@ -602,9 +613,9 @@ function radekDokladu(d, bezCasu) {
     (mozna ? '<button class="vratit" data-a="jeduplicita">Je duplicita – vyřadit</button><button data-a="neniduplicita">Není duplicita</button>' : '') +
     (duplicita ? '<button data-a="neniduplicita">Není duplicita</button><button class="vratit" data-a="smazat">🗑 Smazat trvale</button>' : '') +
     (z && z.vraceno && !duplicita ? '<button data-a="obnovit" title="Vrátit doklad zpět do evidence">↩ Obnovit</button><button class="vratit" data-a="smazat">🗑 Smazat trvale</button>' : '') +
-    (zpracovano && !duplicita && !vadny && !z.vraceno ? '<button data-a="upravit">✎ ' + (zauctovano ? 'Upravit' : 'Opravit údaje') + '</button>' : '') +
-    (zauctovano ? '<button data-a="nezauctovat">↶ Vrátit mezi nezaúčtované</button>' : '') +
-    (d.stav === 'Hotovo' && !duplicita && !zauctovano && !vadny && !(z && z.vraceno) ? '<button class="vratit" data-a="vratit" title="Vrátit odesílateli s důvodem (pošle se e-mail)">↩ Vrátit</button>' : '') +
+    (aktivni && !vadny ? '<button data-a="upravit">✎ Opravit údaje</button>' : '') +
+    (zauctovano && jeVit() ? '<button data-a="nezauctovat">↶ Vrátit mezi nezaúčtované</button>' : '') +
+    (d.stav === 'Hotovo' && !duplicita && !zauctovano && !vDavce && !vadny && !(z && z.vraceno) ? '<button class="vratit" data-a="vratit" title="Vrátit odesílateli s důvodem (pošle se e-mail)">↩ Vrátit</button>' : '') +
     '</div></div>';
 
   const na = (a, fn) => { const x = el.querySelector('[data-a=' + a + ']'); if (x) x.onclick = ev => { ev.stopPropagation(); fn(ev); }; return x; };
@@ -629,6 +640,11 @@ function radekDokladu(d, bezCasu) {
   const u = na('upravit', () => { if (otevrene.has(d.doklad)) otevrene.delete(d.doklad); else otevrene.add(d.doklad); vykresli(); });
   if (u && otevrene.has(d.doklad)) el.append(formularUpravy(d));
   return el;
+}
+
+/** Poznámka k pozdě doručenému dokladu: do POHODY i do štítku. */
+function textPozde(z) {
+  return 'Pozdě doručený doklad: ' + (z.duzp ? 'DUZP ' + dt(z.duzp) : 'datum dokladu ' + dt(z.datum)) + ', doručen ' + dt(z.prijeti) + ', zařazen podle data doručení';
 }
 
 /** Potvrzení, že server o smazání zapsal záznam (starší server ho nezapisuje). */
@@ -663,6 +679,7 @@ function formularUpravy(d) {
   const f = document.createElement('div'); f.className = 'uprava';
   f.innerHTML = '<div><label>Druh</label><select name="druh">' + Object.keys(DRUH).map(k => '<option value="' + k + '"' + (k === z.druh ? ' selected' : '') + '>' + DRUH[k] + '</option>').join('') + '</select></div>' +
     '<div><label>Datum dokladu</label><input type="date" name="datum" value="' + esc(z.datum) + '"></div>' +
+    (z.prijeti ? '<div><label title="Kdy doklad opravdu přišel (třeba e-mailem). Předvyplněný je den přijetí do aplikace.">Datum přijetí</label><input type="date" name="prijeti" value="' + esc(z.prijeti) + '"></div>' : '') +
     '<div style="grid-column:span 2"><label>Dodavatel</label><input type="text" name="dodavatel" value="' + esc(z.dodavatel) + '"></div>' +
     '<div style="grid-column:span 2"><label>Režim DPH</label><select name="pdp">' +
       [['', 'Běžný (DPH na dokladu)'], ['N', 'Neplátce DPH']].concat(naMiste(z.druh) && !z.pdp ? [] : [['21', 'Přenesená daňová povinnost, 21 %'], ['12', 'Přenesená daňová povinnost, 12 %']])
@@ -685,7 +702,7 @@ function formularUpravy(d) {
     if (ku.chyba) { toast('⚠️ ' + ku.chyba); h('ucet').focus(); h('ucet').style.borderColor = '#b3261e'; return; }
     const zvolenyRezim = h('pdp').value;
     const ok = await volej('ucetni_oprava', { doklad: d.doklad, druh: h('druh').value, datum: h('datum').value, castka: h('castka').value,
-      dodavatel: h('dodavatel').value, poznamka: h('poznamka').value,
+      dodavatel: h('dodavatel').value, ...(h('prijeti') ? { prijeti: h('prijeti').value } : {}), poznamka: h('poznamka').value,
       ...(h('ucet') ? { splatnost: h('splatnost').value, vs: h('vs').value, ucet: h('ucet').value } : {}), pdp: h('pdp').value, ...(rozpis.zmena ? { dph: rozpis.radky } : {}), vyreseno: !!(h('vyreseno') && h('vyreseno').checked) }, ev.target);
     if (ok) {
       otevrene.delete(d.doklad); vykresli();
@@ -781,7 +798,18 @@ function rozpisDoFormulare(f, z) {
   } };
 }
 
+/** Nastavení → Uzavřené roky (jen Vít): do uzavřeného roku aplikace na Disku nic nepřidá. */
+function vykresliRoky() {
+  const box = $('roky'); box.hidden = !jeVit() || !data.rokyUzavrene;
+  if (box.hidden) return;
+  const letos = new Date().getFullYear(), roky = []; for (let r = Math.max(2026, letos - 3); r <= letos; r++) roky.push(r);
+  box.innerHTML = '<h3 style="margin:0 0 6px;font-size:.98rem">Uzavřené roky</h3><p class="rada" style="margin-top:0">Do uzavřeného roku aplikace nezaúčtuje ani nepřesune žádný doklad.</p>' +
+    roky.map(r => '<label class="prepinac"><input type="checkbox" data-rok="' + r + '"' + (data.rokyUzavrene.includes(r) ? ' checked' : '') + '> ' + r + '</label>').join(' ');
+  box.querySelectorAll('[data-rok]').forEach(ch => { ch.onchange = () => volej('ucetni_rok', { rok: ch.dataset.rok, uzavrit: ch.checked }, ch).then(ok => { if (ok) toast('Uloženo'); else vykresliRoky(); }); });
+}
+
 function vykresliKontrolu() {
+  vykresliRoky();
   const fakt = data.doklady.filter(d => d.z && d.z.zpracovani === 'Hotovo' && !naMiste(d.z.druh) && !d.z.vraceno);
   const neozn = fakt.filter(d => d.z.kontrola && !d.z.oznameno);
   const podle = {};
@@ -1211,36 +1239,60 @@ function qrPlatba(d) {
 // Faktura a platba kartou → přijatá faktura, předpis → ostatní závazek, hotovost → pokladní doklad (výdej).
 // ============================================================================
 function pripravExport() {
-  const s = $('exObdobi');
-  if (!s.options.length) {
-    const d = new Date(), f = n => String(n).padStart(2, '0'), mesice = [];
-    for (let i = 0; i < 18; i++) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); mesice.push(x.getFullYear() + '-' + f(x.getMonth() + 1)); }
-    s.innerHTML = '<option value="">Všechna období</option>' + mesice.map(m => '<option value="' + m + '">' + Number(m.slice(5)) + '/' + m.slice(0, 4) + '</option>').join('');
-    s.value = mesice[1];   // výchozí: minulý měsíc
-    $('exPokladna').value = localStorage.getItem('lux-pokladna') || 'HP';
-  }
+  const s = $('exObdobi'), v = s.value, poprve = !s.options.length;
+  // Jen období, ve kterých něco čeká; jedna dávka = nejvýš jeden rok
+  const mesice = [...new Set((data && data.doklady || []).filter(d => d.z && d.z.zpracovani === 'Hotovo' && !d.z.vraceno && !d.z.zauctovano && !d.z.davka && d.z.zarazeni).map(d => d.z.zarazeni.slice(0, 7)))].sort().reverse();
+  const roky = [...new Set(mesice.map(m => m.slice(0, 4)))];
+  s.innerHTML = roky.map(r => '<option value="' + r + '">Celý rok ' + r + '</option>' + mesice.filter(m => m.startsWith(r)).map(m => '<option value="' + m + '">' + Number(m.slice(5)) + '/' + r + '</option>').join('')).join('') || '<option value="-">Nic nečeká</option>';
+  s.value = [...s.options].some(o => o.value === v) ? v : mesice[mesice.length - 1] || s.options[0].value;   // výchozí: nejstarší čekající měsíc
+  if (poprve) $('exPokladna').value = localStorage.getItem('lux-pokladna') || 'HP';
   souhrnExportu();
+  vykresliDavky();
 }
 
 /** Doklady k exportu a důvody, proč některé nejdou. */
 function dokladyExportu() {
-  const ob = $('exObdobi').value, jenNove = $('exJenNove').checked, kdo = jednotka();
+  const ob = $('exObdobi').value, kdo = jednotka(), dnes = new Date().toLocaleDateString('sv-SE');
   const ano = [], ne = [];
   (data && data.doklady || []).forEach(d => {
     const z = d.z;
-    if (!z || z.zpracovani !== 'Hotovo' || z.vraceno) return;
+    if (!z || z.zpracovani !== 'Hotovo' || z.vraceno || z.zauctovano || z.davka) return;
     if (kdo && d.kdo !== kdo) return;
-    if (ob && String(z.datum || d.den).slice(0, 7) !== ob) return;
-    if (jenNove && z.zauctovano) return;
+    if (!String(z.zarazeni || '').startsWith(ob)) return;
     const proc = z.druh === 'jine' || !DRUH[z.druh] ? 'druh Jiné' : typeof z.castka !== 'number' ? 'chybí částka'
-      : z.mena && z.mena !== 'CZK' ? 'cizí měna ' + z.mena : !z.datum ? 'chybí datum' : Number(z.zavaznost) >= 2 && !z.kontrola ? 'červený doklad (opravit)'
+      : z.mena && z.mena !== 'CZK' ? 'cizí měna ' + z.mena : !z.datum ? 'chybí datum'
+      : /(^|; )Možná duplicita/.test(z.upozorneni || '') && !/^Vyřešeno: /.test(z.upozorneni) ? 'možná duplicita'
       : odberatelDokladu(d) === 'jine' ? 'jiné IČO odběratele'
-      : !naMiste(z.druh) && !z.kontrola ? 'neschváleno'
+      : !z.kontrola ? 'nezkontrolováno'
+      : z.zarazeni > dnes ? 'DUZP v budoucnu'
+      : (data.rokyUzavrene || []).includes(Number(z.zarazeni.slice(0, 4))) ? 'uzavřený rok'
       : !naMiste(z.druh) && odberatelDokladu(d) === 'chybi' ? 'chybí IČO odběratele'
       : z.druh === 'hotovost' && !$('exPokladna').value.trim() ? 'vyplňte zkratku pokladny' : '';
     (proc ? ne : ano).push(proc ? { d, proc } : d);
   });
   return { ano, ne };
+}
+
+/** Dávky, u kterých ještě není potvrzený import do POHODY. */
+function vykresliDavky() {
+  const davky = {};
+  data.doklady.forEach(d => { if (d.z && d.z.davka && !d.z.zauctovano) (davky[d.z.davka] = davky[d.z.davka] || []).push(d); });
+  const box = $('exDavky'); box.innerHTML = '';
+  Object.keys(davky).sort().forEach(k => {
+    const l = davky[k], el = document.createElement('div');
+    el.className = 'davka';
+    const [, den, cas] = k.split(' ');
+    el.innerHTML = '<p><b>📦 Dávka z ' + dt(den) + ' ' + esc((cas || '').slice(0, 5)) + '</b> · dokladů ' + l.length + ' · ' + kc(l.reduce((s, d) => s + czk(d), 0)) + ' · čeká na import do POHODY</p>' +
+      '<button class="tlacitko hlavni male" data-x="ok">✓ Import prošel</button> <button class="tlacitko vedlejsi male" data-x="znovu">⬇ Stáhnout znovu</button> <button class="tlacitko vedlejsi male" data-x="zrus">Zrušit dávku</button>';
+    const na = (x, fn) => { el.querySelector('[data-x=' + x + ']').onclick = ev => fn(ev.target); };
+    na('ok', t => volej('ucetni_davka_potvrdit', { davka: k }, t).then(ok => ok && toast('Zaúčtováno: ' + l.length + '. Soubory se do pár minut přesunou do ZAÚČTOVANÉ')));
+    na('znovu', () => stahniXml(k));
+    na('zrus', t => {
+      if (!t.dataset.potvrdit) { t.dataset.potvrdit = '1'; t.textContent = 'Import v POHODĚ neproběhl? Klepněte znovu'; setTimeout(() => { delete t.dataset.potvrdit; t.textContent = 'Zrušit dávku'; }, 5000); return; }
+      volej('ucetni_davka_zrusit', { davka: k }, t).then(ok => ok && toast('Dávka zrušena, doklady jdou znovu exportovat'));
+    });
+    box.append(el);
+  });
 }
 
 function souhrnExportu() {
@@ -1271,6 +1323,7 @@ function windows1250(text) {
   return out;
 }
 
+/** id dávky i dokladů jsou stálá: POHODA podle nich při zatržené „Kontrole duplicity dávek“ odmítne už naimportovaný doklad. */
 function xmlPohoda(doklady) {
   const x = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
   const el = (n, v) => v === '' || v == null ? '' : '<' + n + '>' + x(v) + '</' + n + '>';
@@ -1289,19 +1342,20 @@ function xmlPohoda(doklady) {
     const castky = '<typ:priceNone>' + r2(bez) + '</typ:priceNone>' +
       (sDph && typeof z12 === 'number' ? '<typ:priceLow>' + z12 + '</typ:priceLow><typ:priceLowVAT>' + (Number(d12) || 0) + '</typ:priceLowVAT>' : '') +
       (sDph && typeof z21 === 'number' ? '<typ:priceHigh>' + z21 + '</typ:priceHigh><typ:priceHighVAT>' + (Number(d21) || 0) + '</typ:priceHighVAT>' : '');
-    const duzp = z.duzp || z.datum;
+    // Pozdě doručený doklad: odpočet v období doručení, původní DUZP jen jako Datum KH DPH. PDP: daň se přiznává podle DUZP.
+    const duzp = z.duzp || z.datum, odpocet = pdp ? duzp : z.zarazeni || duzp;
     const text = ((pdp ? 'PDP: ' : '') + (z.popis || z.dodavatel || 'Doklad ' + d.doklad)).slice(0, 240);
     const clen = pdp || (neplatce && !pre) ? '<typ:ids>PN</typ:ids>' : '';
     const partner = z.dodavatel || z.ico ? '<typ:address>' + el('typ:company', String(z.dodavatel || '').slice(0, 255)) + el('typ:ico', String(z.ico || '').replace(/\D/g, '').slice(0, 15)) +
       el('typ:dic', /^[A-Z]{2}[0-9A-Z]{2,12}$/.test(z.dic || '') ? z.dic : '') + '</typ:address>' : '';
-    const pozn = 'Import z aplikace LUX, doklad ' + d.doklad + (d.posila ? ', poslal(a) ' + d.posila : '') + (d.zakazka ? ', zakázka: ' + nazevZakazky(d) : '') +
+    const pozn = (z.pozde ? textPozde(z) + '. ' : '') + 'Import z aplikace LUX, doklad ' + d.doklad + (d.posila ? ', poslal(a) ' + d.posila : '') + (d.zakazka ? ', zakázka: ' + nazevZakazky(d) : '') +
       (pdp ? '. Přenesená daňová povinnost ' + z.pdp + ' %: Záznam / Operace / Vyměření DPH (samovyměření DDpdp, odpočet PDpdp), daň ' + danPdp(z) + ' Kč.' : '');
     const odkaz = z.soubor || d.url || '';
     let doc;
     if (hot) {
       doc = '<vch:voucher version="2.0"><vch:voucherHeader>' +
         '<vch:voucherType>expense</vch:voucherType><vch:cashAccount><typ:ids>' + x($('exPokladna').value.trim()) + '</typ:ids></vch:cashAccount>' +
-        el('vch:originalDocument', String(z.cislo || '').slice(0, 32)) + el('vch:date', z.datum) + el('vch:datePayment', z.datum) + el('vch:dateTax', duzp) +
+        el('vch:originalDocument', String(z.cislo || '').slice(0, 32)) + el('vch:date', z.datum) + el('vch:datePayment', z.datum) + el('vch:dateTax', odpocet) +
         (sDph ? el('vch:dateKHDPH', duzp) : '') + (clen ? '<vch:classificationVAT>' + clen + '</vch:classificationVAT>' : '') + el('vch:text', text) + (partner ? '<vch:partnerIdentity>' + partner + '</vch:partnerIdentity>' : '') +
         el('vch:note', pozn) + el('vch:intNote', odkaz) +
         '</vch:voucherHeader><vch:voucherSummary><vch:homeCurrency>' + castky + '</vch:homeCurrency></vch:voucherSummary></vch:voucher>';
@@ -1311,7 +1365,7 @@ function xmlPohoda(doklady) {
       doc = '<inv:invoice version="2.0"><inv:invoiceHeader>' +
         '<inv:invoiceType>' + (pre ? 'commitment' : 'receivedInvoice') + '</inv:invoiceType>' +
         el('inv:symVar', vs) + el('inv:originalDocument', String(z.cislo || '').slice(0, 32)) +
-        el('inv:date', z.datum) + el('inv:dateTax', duzp) + (sDph ? el('inv:dateKHDPH', duzp) : '') + el('inv:dateDue', z.druh === 'karta' ? '' : z.splatnost) +
+        el('inv:date', z.datum) + el('inv:dateTax', odpocet) + (sDph ? el('inv:dateKHDPH', duzp) : '') + el('inv:dateDue', z.druh === 'karta' ? '' : z.splatnost) +
         (clen ? '<inv:classificationVAT>' + clen + '</inv:classificationVAT>' : '') + el('inv:text', text) + (partner ? '<inv:partnerIdentity>' + partner + '</inv:partnerIdentity>' : '') +
         '<inv:paymentType><typ:paymentType>' + (z.druh === 'karta' ? 'creditcard' : 'draft') + '</typ:paymentType></inv:paymentType>' +
         (ucet && z.druh !== 'karta' ? '<inv:paymentAccount><typ:accountNo>' + (ucet[1] && Number(ucet[1]) ? ucet[1] + '-' : '') + ucet[2] + '</typ:accountNo><typ:bankCode>' + ucet[3] + '</typ:bankCode></inv:paymentAccount>' : '') +
@@ -1320,9 +1374,8 @@ function xmlPohoda(doklady) {
     }
     polozky.push('<dat:dataPackItem version="2.0" id="' + x(d.doklad) + '">' + doc + '</dat:dataPackItem>');
   });
-  const ted = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
   return '<?xml version="1.0" encoding="Windows-1250"?>\n' +
-    '<dat:dataPack version="2.0" id="LUX-' + ted + '" application="LUX Koupelny" note="Doklady z aplikace LUX (' + doklady.length + ')"' +
+    '<dat:dataPack version="2.0" id="LUX" application="LUX Koupelny" note="Doklady z aplikace LUX (' + doklady.length + ')"' +
     ' xmlns:dat="http://www.stormware.cz/schema/version_2/data.xsd" xmlns:inv="http://www.stormware.cz/schema/version_2/invoice.xsd"' +
     ' xmlns:vch="http://www.stormware.cz/schema/version_2/voucher.xsd" xmlns:typ="http://www.stormware.cz/schema/version_2/type.xsd">\n' +
     polozky.join('\n') + '\n</dat:dataPack>\n';
@@ -1331,18 +1384,21 @@ function xmlPohoda(doklady) {
 async function stahnoutExport(tlacitko) {
   const { ano } = dokladyExportu();
   if (!ano.length) return;
-  const xml = xmlPohoda(ano);
-  const ob = $('exObdobi').value;
+  // Nejdřív si doklady zamkne server (nikdo je pak nezmění ani neexportuje podruhé), pak se z nich udělá soubor
+  if (!await volej('ucetni_davka', { doklady: ano.map(d => d.doklad) }, tlacitko) || !data.davkaNova) return;
+  stahniXml(data.davkaNova);
+  souhrnExportu();   // tlačítko zase zamknout, když už nic nečeká
+}
+
+function stahniXml(davka) {
+  const doklady = data.doklady.filter(d => d.z && d.z.davka === davka);
+  if (!doklady.length) return;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([windows1250(xml)], { type: 'application/xml' }));
-  a.download = 'pohoda-lux-' + (ob || 'vse') + '-' + new Date().toISOString().slice(0, 10) + '.xml';
+  a.href = URL.createObjectURL(new Blob([windows1250(xmlPohoda(doklady))], { type: 'application/xml' }));
+  a.download = 'pohoda-' + davka.replace(/[ :]/g, '-').toLowerCase() + '.xml';
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  if ($('exOznacit').checked) {
-    const nove = ano.filter(d => !d.z.zauctovano).map(d => d.doklad);
-    if (nove.length && await volej('ucetni_zauctovat', { doklady: nove, ok: true }, tlacitko)) toast('Staženo, ' + nove.length + ' dokladů označeno jako zaúčtované');
-    souhrnExportu();
-  } else toast('Staženo');
+  toast('Staženo, dokladů: ' + doklady.length);
 }
 
 </script>
