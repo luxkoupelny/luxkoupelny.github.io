@@ -139,9 +139,9 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ 
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 
-/* Aplikace LUX BIG BOSS pro Kolju (lux.html): na stránkách Poslat doklad, Zaplatit a Zakázky a lidé odkaz „← Zpět“ zpět na dlaždice */
+/* Aplikace LUX BIG BOSS pro Kolju (lux.html): jen na jejích stránkách (nikdy v LUX Doklady odesílatelů, index.html) Poslat doklad, Zaplatit a Zakázky a lidé odkaz „← Zpět“ zpět na dlaždice */
 (() => {
-  if (!/\/(index|lux-doklad|lux-platby|lux-zakazky)\.html$/.test(location.pathname)) return;
+  if (!/\/(lux-doklad|lux-platby|lux-zakazky)\.html$/.test(location.pathname)) return;
   let zpet = '';
   try { zpet = localStorage.getItem('lux-rozcestnik') || ''; } catch (e) { return; }
   if (!zpet) return;
