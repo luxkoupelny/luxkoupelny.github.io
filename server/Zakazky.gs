@@ -1,5 +1,6 @@
-// VERZE 2026-12-29 15:20 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_ZAKAZKY = '2026-12-29 15:20';
+// VERZE 2026-12-30 16:40 · LUX Koupelny · Zakazky.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZAKAZKY = '2026-12-30 16:40';
+const JMENO_BOSS = 'Kolja';   // kdo posílá z LUX BIG BOSS, když není mezi odesílateli
 /**
  * LUX Koupelny – Zakazky.gs
  * ----------------------------------------------------------------------------
@@ -56,14 +57,25 @@ function nazvyZakazek_(ss) {
 }
 
 /**
- * Pro aplikaci odesílání (jedna organizace): aktivní zakázky a kdo z organizace na nich pracuje.
- * { seznam: [{ id, nazev, lide: ['Jméno Příjmení'] }], vse: ['Jméno Příjmení'] } – telefon si vybere podle toho, kdo posílá.
+ * Pro aplikaci odesílání: aktivní zakázky, na kterých pracuje ten, komu patří osobní odkaz (kdo vidí všechny a Kolja: všechny).
+ * { seznam: [{ id, nazev, lide: [jméno] }], vse: [jméno] | [] } – jména ostatních se ven neposílají.
  */
-function zakazkyProOdesilatele_(kod) {
-  const pref = kod + '|';
-  const jmena = l => l.filter(x => x.indexOf(pref) === 0).map(x => x.slice(pref.length));
-  const seznam = nactiZakazky_().filter(z => z.aktivni).map(z => ({ id: z.id, nazev: z.nazev, lide: jmena(z.lide) }));
-  return { seznam, vse: jmena(zakazkyVse_()) };
+function zakazkyProOdesilatele_(kod, osoba, boss) {
+  const klic = (kod + '|' + osoba).toLowerCase(), je = l => l.some(x => x.toLowerCase() === klic);
+  const vsechny = !!boss || je(zakazkyVse_()), aktivni = nactiZakazky_().filter(z => z.aktivni);
+  return { seznam: aktivni.filter(z => vsechny || je(z.lide)).map(z => ({ id: z.id, nazev: z.nazev, lide: [osoba] })), vse: vsechny ? [osoba] : [], pouzivaji: aktivni.length > 0 };
+}
+
+/** Kolja není mezi odesílateli → vlastní klíč pro „Poslat doklad“ v LUX BIG BOSS. Platí jen s aktuálním odkazem na BIG BOSS (KLIENT_TOKEN). */
+function klicBoss_(zaloz) {
+  const pp = PropertiesService.getScriptProperties(), t = pp.getProperty('KLIENT_TOKEN');
+  if (!t) return '';
+  const m = /^(.+)\|([a-f0-9]{32})$/.exec(pp.getProperty('BOSS_KLIC') || '');
+  if (m && m[1] === t) return m[2];
+  if (!zaloz) return '';
+  const k = novyKod_();
+  pp.setProperty('BOSS_KLIC', t + '|' + k);
+  return k;
 }
 
 /** ID zakázky z telefonu → hodnota do listu Příjem (neznámou zakázku nezahodí, doklad se musí přijmout vždy). */
@@ -138,8 +150,8 @@ function upravZakazky_(ss, p) {
       if (!platneJmenoOsoby_(jmeno)) throw new Error('Zadej jméno i příjmení, např. Jan Novák.');
       const email = emaily_(p.email).split(', ')[0] || '';
       if (!email) throw new Error('Zadej e-mail, přijde na něj odkaz s návodem.');
-      posliOdkazOsobe_(od, r, jmeno, email);   // nejdřív e-mail: když neodejde, nic se nepřidá
-      pridejOsobu_(od, r, jmeno, email);
+      const osobniKlic = posliOdkazOsobe_(od, r, jmeno, email);   // nejdřív e-mail: když neodejde, nic se nepřidá
+      pridejOsobu_(od, r, jmeno, email, osobniKlic);
       const klic = p.k + '|' + jmeno;
       vse.filter(z => (p.zakazky || []).indexOf(z.id) >= 0 && z.lide.indexOf(klic) < 0)
         .forEach(z => sh.getRange(z.radek, ZK.LIDE).setValue(z.lide.concat([klic]).join('\n')));
@@ -157,7 +169,7 @@ function upravZakazky_(ss, p) {
       return;
     }
     case 'zakazky_osoba_odebrat': {
-      // Odebrat odesílatele: zmizí z organizace i ze všech zakázek (jeho odkaz s jménem pak jméno nevyplní)
+      // Odebrat odesílatele: zmizí z organizace i ze všech zakázek (jeho osobní odkaz tím přestane platit)
       const od = listOdesilatelu_();
       const r = radekPodleKodu_(od, p.k);
       const jmeno = String(p.jmeno || '').trim();
@@ -217,7 +229,10 @@ function rozcestnik_(ss) {
     if (!j && x.email && email.indexOf(String(x.email).toLowerCase()) >= 0) { k = o.k; j = x.jmeno; }
   }));
   if (!j) z.organizace.forEach(o => o.osoby.forEach(x => { if (!j && /^Kolj/i.test(x.jmeno)) { k = o.k; j = x.jmeno; } }));
-  if (!k && z.organizace.length) k = z.organizace[0].k;
+  if (j) {   // Kolja je mezi odesílateli → jeho osobní klíč
+    const sh = listOdesilatelu_(), o = nactiOsoby_(sh, radekPodleKodu_(sh, k)).find(x => x.jmeno === j);
+    k = o ? o.klic : '';
+  } else if (z.organizace.length) { k = klicBoss_(true); j = JMENO_BOSS; }
   let po = 0, tyden = 0, celkem = 0;
   try {
     const tz = Session.getScriptTimeZone(), ted = new Date();

@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 15:40 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_PRIJEM = '2026-12-30 15:40';
+// VERZE 2026-12-30 16:40 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_PRIJEM = '2026-12-30 16:40';
 /**
  * LUX Koupelny – Prijem.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -47,22 +47,14 @@ function doPost(e) {
 // ============================================================================
 function apiOdesilatel_(p) {
   const od = najdiOdesilatele_(p.k);
-  if (!od) throw new Error('Neplatný nebo vypnutý odkaz. S dotazy se obraťte e-mailem na adresu info@luxkoupelny.com.');
+  if (!od) throw new Error('Neplatný nebo zrušený odkaz. Otevřete nejnovější odkaz, který jste dostali e-mailem, nebo napište na adresu info@luxkoupelny.com.');
   const cfg = cfg_();
 
   switch (p.akce) {
     case 'odesilatel':
-      // zakazky: aktivní zakázky organizace a kdo na nich pracuje (Zakazky.gs) – telefon ukáže jen ty, na kterých dotyčný pracuje
-      return { jmeno: od.jmeno, maxMb: cfg.maxMb, pripony: cfg.pripony, osoby: od.osoby,
-        zakazky: typeof zakazkyProOdesilatele_ === 'function' ? zakazkyProOdesilatele_(od.kod) : null };
-
-    case 'pridat_osobu': {
-      // Nový člověk, který posílá za tuto školu (přidá se sám na jejím odkazu)
-      const jmeno = String(p.jmeno || '').replace(/\s+/g, ' ').trim();
-      if (!platneJmenoOsoby_(jmeno)) throw new Error('Zadejte jméno i příjmení, např. Jana Nováková.');
-      const sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(LIST_ODESILATELE);
-      return { osoby: pridejOsobu_(sh, od.radek, jmeno, emaily_(p.email).split(', ')[0] || '') };
-    }
+      // osoba: komu patří osobní odkaz; zakazky: jen ty, na kterých pracuje (Zakazky.gs)
+      return { jmeno: od.jmeno, maxMb: cfg.maxMb, pripony: cfg.pripony, osoba: od.osoba,
+        zakazky: typeof zakazkyProOdesilatele_ === 'function' ? zakazkyProOdesilatele_(od.kod, od.osoba, od.boss) : null };
 
     case 'zacni': {
       // Jednorázová adresa pro přímé nahrání jedné stránky na Disk
@@ -126,7 +118,7 @@ function kontrolaSouboru_(nazev, typ, velikost, cfg) {
 
 /**
  * Doklad je kompletní: přidělí číslo, přejmenuje soubory a zapíše řádek do Příjmu.
- * p = { k, uid, stranky: [ID souborů na Disku v pořadí], poznamka, posila (jméno a příjmení toho, kdo posílá), zakazka (ID zakázky / „bez“) }
+ * p = { k, uid, stranky: [ID souborů na Disku v pořadí], poznamka, zakazka (ID zakázky / „bez“) }. Kdo posílá, určuje osobní klíč k, ne údaj z telefonu.
  */
 function dokladHotovy_(od, p) {
   if (!/^[A-Za-z0-9-]{8,64}$/.test(p.uid || '')) throw new Error('Chybí ID odeslání.');
@@ -180,14 +172,10 @@ function dokladHotovy_(od, p) {
         pr.getRange(1, sl).setValue(PR_HLAVICKA[sl - 1]).setFontWeight('bold').setBackground('#13253d').setFontColor('#ffffff');
       }
     });
-    // Starší uložená stránka v telefonu jméno neposílá → doklad se přijme i tak (nesmí se ztratit)
     pr.appendRow([ted, od.jmeno, doklad, soubory.length, nazev, kb,
-      String(p.poznamka || '').slice(0, 500), url, p.uid, stav, stranky, String(p.posila || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+      String(p.poznamka || '').slice(0, 500), url, p.uid, stav, stranky, od.osoba,
       typeof zakazkaDokladu_ === 'function' ? zakazkaDokladu_(p.zakazka) : '']);
     const sh = ss.getSheetByName(LIST_ODESILATELE);
-    // Kdo posílá a ještě není u školy (např. přidal se bez signálu) → přidat
-    const posila = String(p.posila || '').replace(/\s+/g, ' ').trim();
-    if (platneJmenoOsoby_(posila)) pridejOsobu_(sh, od.radek, posila);
     sh.getRange(od.radek, OD.POSLEDNI).setValue(ted);
     sh.getRange(od.radek, OD.POCET).setValue((Number(sh.getRange(od.radek, OD.POCET).getValue()) || 0) + 1);
     CacheService.getScriptCache().put('u_' + p.uid, nazev, 21600);
@@ -352,18 +340,18 @@ function jizPrijato_(ss, uids) {
   return vysledek;
 }
 
-/** Najde AKTIVNÍHO odesílatele podle kódu. */
+/** Najde odesílatele podle osobního klíče z odkazu (jen v aktivní organizaci). Společný kód organizace jako odkaz neplatí. */
 function najdiOdesilatele_(kod) {
   if (!/^[a-f0-9]{32}$/.test(kod || '')) return null;
   const sh = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(LIST_ODESILATELE);
   if (!sh || sh.getLastRow() < 2) return null;
   const data = sh.getRange(2, 1, sh.getLastRow() - 1, OD_HLAVICKA.length).getValues();
+  const boss = typeof klicBoss_ === 'function' && klicBoss_() === kod;   // Kolja z LUX BIG BOSS, když není mezi odesílateli
   for (let i = 0; i < data.length; i++) {
     const r = data[i];
-    if (r[OD.KOD - 1] === kod || (!r[OD.KOD - 1] && tokenZOdkazu_(r[OD.ODKAZ - 1]) === kod)) {
-      if (r[OD.AKTIVNI - 1] !== true || !String(r[OD.JMENO - 1]).trim()) return null;
-      return { jmeno: String(r[OD.JMENO - 1]).trim(), kod, slozkaUrl: r[OD.SLOZKA - 1], radek: i + 2, osoby: rozdelOsoby_(r[OD.OSOBY - 1]) };
-    }
+    if (r[OD.AKTIVNI - 1] !== true || !String(r[OD.JMENO - 1]).trim() || !r[OD.KOD - 1]) continue;
+    const o = boss ? { jmeno: JMENO_BOSS } : nactiOsobyZTextu_(r[OD.OSOBY - 1]).find(x => x.klic === kod);
+    if (o) return { jmeno: String(r[OD.JMENO - 1]).trim(), kod: r[OD.KOD - 1], osoba: o.jmeno, boss, radek: i + 2 };
   }
   return null;
 }
