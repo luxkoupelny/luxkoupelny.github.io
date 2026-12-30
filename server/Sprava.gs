@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 17:30 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-30 17:30';
+// VERZE 2026-12-30 18:10 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-30 18:10';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -588,15 +588,15 @@ function posliOdkazOsobe_(sh, r, jmeno, email) {
 }
 
 // ============================================================================
-// UPOZORNĚNÍ NA NOVÉ DOKLADY (e-mail účetní: hned po přijetí, nebo jednou denně ráno)
+// UPOZORNĚNÍ NA NOVÉ DOKLADY (e-mail účetní: hned po přijetí, nebo jednou denně odpoledne)
 // Nastavuje účetní v aplikaci LUX Účetní → ⚙️ Nastavení. Ručně vložené soubory na Disk se nehlásí.
 // ============================================================================
-const UPOZ_REZIMY = { vypnuto: 'vypnuto', hned: 'hned po přijetí (do 10 minut, víc dokladů v jednom e-mailu)', denne: 'jednou denně v 7:00' };
+const UPOZ_REZIMY = { vypnuto: 'vypnuto', hned: 'hned po přijetí (do 10 minut, víc dokladů v jednom e-mailu)', denne: 'jednou denně kolem 15:00' };
 
 function upozorneni_() {
   const pp = PropertiesService.getScriptProperties();
   return { rezim: pp.getProperty('UPOZ_REZIM') || 'vypnuto', email: pp.getProperty('UPOZ_EMAIL') || pp.getProperty('UCETNI_EMAIL') || '',
-    naposledy: pp.getProperty('UPOZ_NAPOSLEDY') || '' };
+    naposledy: pp.getProperty('UPOZ_NAPOSLEDY') || '', cas: '15:00' };
 }
 
 /** Uloží nastavení z aplikace LUX Účetní, přenastaví časovač a při změně pošle potvrzovací e-mail (ověří, že e-maily chodí). */
@@ -619,7 +619,7 @@ function nastavUpozorneni_(p) {
   if (email) pp.setProperty('UPOZ_EMAIL', email);
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'upozornitNaDoklady').forEach(t => ScriptApp.deleteTrigger(t));
   pp.deleteProperty('UPOZ_TRIGGER');
-  if (rezim === 'denne') pp.setProperty('UPOZ_TRIGGER', ScriptApp.newTrigger('upozornitNaDoklady').timeBased().everyDays(1).atHour(7).create().getUniqueId());
+  if (rezim === 'denne') pp.setProperty('UPOZ_TRIGGER', ScriptApp.newTrigger('upozornitNaDoklady').timeBased().everyDays(1).atHour(15).nearMinute(0).inTimezone('Europe/Prague').create().getUniqueId());
   if (rezim === 'hned') naplanujUpozorneni_();   // co přišlo mezitím
 }
 
