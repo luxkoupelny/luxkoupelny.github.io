@@ -1021,11 +1021,11 @@ function vykresliUpozorneni() {
     '<p class="rada" style="margin:2px 0 8px">Když odesílatel pošle doklad nebo ho někdo vloží na Disk do složky 1 Ke kontrole, přijde vám e-mail s přehledem nových dokladů a odkazem sem.</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
     '<select data-upoz-rezim style="padding:6px 8px;border:1px solid #d0d7de;border-radius:7px;font:inherit">' +
-      moznost('vypnuto', 'Vypnuto') + moznost('hned', 'Hned po přijetí (do 10 minut)') + moznost('denne', 'Jednou denně v 7:00') + '</select>' +
+      moznost('vypnuto', 'Vypnuto') + moznost('hned', 'Hned po přijetí (do 10 minut)') + moznost('denne', u.cas ? 'Jednou denně kolem ' + esc(u.cas) : 'Jednou denně v 7:00') + '</select>' +
     '<input type="text" inputmode="email" data-upoz-email placeholder="E-mail (víc adres oddělte čárkou)" value="' + esc(u.email || '') + '" style="flex:2;min-width:220px;padding:6px 8px;border:1px solid #d0d7de;border-radius:7px;font:inherit">' +
     '<button class="tlacitko zlate male" style="margin:0" data-upoz-ulozit>Uložit</button></div>' +
     '<p class="rada" style="margin:6px 0 0;font-size:.8rem">' +
-      (u.rezim === 'hned' ? 'Víc dokladů poslaných krátce po sobě přijde v jednom e-mailu. ' : u.rezim === 'denne' ? 'Ráno přijde přehled dokladů z předchozího dne; když nic nepřišlo, e-mail nechodí. ' : '') +
+      (u.rezim === 'hned' ? 'Víc dokladů poslaných krátce po sobě přijde v jednom e-mailu. ' : u.rezim === 'denne' ? 'Přijde jeden přehled dokladů od posledního upozornění; když nic nepřišlo, e-mail nechodí. ' : '') +
       (u.naposledy ? 'Naposledy odesláno ' + esc(u.naposledy) + '.' : '') + '</p>';
   const r = box.querySelector('[data-upoz-rezim]'), m = box.querySelector('[data-upoz-email]');
   [r, m].forEach(x => x.oninput = () => { upozRozepsano = true; });
