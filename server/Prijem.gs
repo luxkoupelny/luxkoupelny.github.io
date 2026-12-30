@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 16:40 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_PRIJEM = '2026-12-30 16:40';
+// VERZE 2026-12-30 17:30 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_PRIJEM = '2026-12-30 17:30';
 /**
  * LUX Koupelny – Prijem.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -316,6 +316,42 @@ function pdfLib_() {
   new Function(kod).call(globalThis);
   PDFLIB_ = globalThis.PDFLib;
   return PDFLIB_;
+}
+
+/**
+ * pdf-lib, která doběhne hned (bez čekání na Promise). Volání z aplikace (doPost) musí vrátit výsledek rovnou,
+ * Apps Script v něm na dokončení asynchronních funkcí nečeká. Knihovna dostane vlastní Promise, která se vyřídí okamžitě.
+ */
+function pdfLibHned_() {
+  class Hned {
+    constructor(f) {
+      this.stav = 0; this.h = undefined; this.cekaji = [];
+      const hotovo = (stav, h) => { if (this.stav) return; this.stav = stav; this.h = h; this.cekaji.splice(0).forEach(c => c()); };
+      const ne = e => hotovo(2, e);
+      const ano = h => { if (h && typeof h.then === 'function') h.then(ano, ne); else hotovo(1, h); };
+      try { f(ano, ne); } catch (e) { ne(e); }
+    }
+    then(ano, ne) {
+      return new Hned((a, n) => {
+        const c = () => {
+          const f = this.stav === 1 ? ano : ne;
+          if (typeof f !== 'function') return this.stav === 1 ? a(this.h) : n(this.h);
+          try { a(f(this.h)); } catch (e) { n(e); }
+        };
+        if (this.stav) c(); else this.cekaji.push(c);
+      });
+    }
+  }
+  const cil = {}, kod = UrlFetchApp.fetch('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js').getContentText();
+  new Function('Promise', 'setTimeout', 'exports', 'module', 'define', kod).call(cil, Hned, f => { f(); return 0; });
+  PDFLIB_ = cil.PDFLib;
+  return PDFLIB_;
+}
+/** Výsledek volání knihovny z pdfLibHned_. */
+function vysledekHned_(p) {
+  if (p.stav === 2) throw p.h;
+  if (p.stav !== 1) throw new Error('PDF se nepodařilo zpracovat.');
+  return p.h;
 }
 
 // ============================================================================

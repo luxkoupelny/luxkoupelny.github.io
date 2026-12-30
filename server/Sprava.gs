@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 16:40 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_SPRAVA = '2026-12-30 16:40';
+// VERZE 2026-12-30 17:30 · LUX Koupelny · Sprava.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_SPRAVA = '2026-12-30 17:30';
 /**
  * LUX Koupelny – Sprava.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -391,6 +391,11 @@ function provedUcetni_(p) {
       try { opravDoklad_(p); } finally { lock.releaseLock(); }
       break;
     }
+    case 'ucetni_otocit': {   // Zpracovani.gs: ruční otočení upravené kopie
+      const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
+      try { otocDoklad_(p); } finally { lock.releaseLock(); }
+      break;
+    }
     case 'ucetni_smazat_duplicity': {
       const lock = LockService.getScriptLock(); lock.waitLock(30 * 1000);
       try { smazatDuplicity_((p.doklady || []).slice(0, 500)); } finally { lock.releaseLock(); }
@@ -491,7 +496,7 @@ function prehledUcetni_() {
   const zakazky = typeof nazvyZakazek_ === 'function' ? nazvyZakazek_(ss) : {};   // Zakazky.gs: ID → název
   return { doklady, zakazky, slozka, oznameni: historieOznameni_(ss), emaily: Object.keys(emaily),
     ai: !!prop_('GEMINI_KLIC', true), organizace: organizaceProUcetni_(sh), zkratky: zkratky_(), upozorneni: upozorneni_(),
-    server: { duplicity: prop_('DUPLICITY_STAV', true) || '', slozky: prop_('SLOZKY_STAV', true) || '' }, rokyUzavrene: rokyUzavrene_(), ...platbyProUcetni_(ss) };
+    server: { duplicity: prop_('DUPLICITY_STAV', true) || '', slozky: prop_('SLOZKY_STAV', true) || '', otaceni: true }, rokyUzavrene: rokyUzavrene_(), ...platbyProUcetni_(ss) };
 }
 
 function zkratky_() {
