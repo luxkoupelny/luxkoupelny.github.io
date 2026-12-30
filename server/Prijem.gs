@@ -1,5 +1,5 @@
-// VERZE 2026-12-21 11:30 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte ve Správě → Nastavení → Verze serveru)
-const VERZE_PRIJEM = '2026-12-21 11:30';
+// VERZE 2026-12-30 15:30 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_PRIJEM = '2026-12-30 15:30';
 /**
  * LUX Koupelny – Prijem.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -368,17 +368,9 @@ function najdiOdesilatele_(kod) {
   return null;
 }
 
-/** Složka podle uloženého odkazu (přejmenování odesílatele tak nic nerozbije). */
+/** Všechny nové doklady jdou do jedné složky „1 Ke kontrole“ (další složky podle stavu řídí Zpracovani.gs). */
 function slozkaOdesilatele_(od) {
-  if (od.slozka) return od.slozka;
-  const m = /folders\/([A-Za-z0-9_-]+)/.exec(String(od.slozkaUrl || ''));
-  if (m) { try { od.slozka = DriveApp.getFolderById(m[1]); return od.slozka; } catch (e) { /* smazaná */ } }
-  const koren = korenovaSlozka_();
-  const nazev = od.jmeno.replace(/[\/\\]/g, '-');
-  const it = koren.getFoldersByName(nazev);
-  od.slozka = it.hasNext() ? it.next() : koren.createFolder(nazev);
-  SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(LIST_ODESILATELE)
-    .getRange(od.radek, OD.SLOZKA).setValue(od.slozka.getUrl());
+  if (!od.slozka) od.slozka = slozkaStavu_('kontrola');
   return od.slozka;
 }
 
@@ -393,7 +385,7 @@ function pripona_(nazev, typ) {
 
 // ============================================================================
 // DOKLADY VLOŽENÉ RUČNĚ NA DISK (bez aplikace)
-// Soubory nahrané přímo do složky dokladů nebo do složky odesílatele se zaevidují
+// Soubory vložené do složky „1 Ke kontrole“ (jen tam, jiné složky se neprohledávají) se zaevidují
 // jako doklady (číslo D…, list Příjem) a dál se zpracují stejně jako odeslané z telefonu.
 // Spouští se samo při zpracování (každých 15 min) a při otevření/obnovení přehledu účetní.
 // Z editoru lze spustit hned: vybrat „nacistZDisku“ → Spustit.
@@ -413,23 +405,14 @@ function nactiZDisku_(hned, limit) {
   const preskocit = n => n.charAt(0) === '_' || /_upraveno\.pdf$/i.test(n);
   const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
   const znam = zaevidovaneSoubory_(ss);   // podle ID souboru, ne podle názvu
-  const koren = korenovaSlozka_();
   const nalezene = [];
-  const projdi = (slozka, kdo) => {
-    const it = slozka.getFiles();
-    while (it.hasNext() && nalezene.length < limit) {
-      const f = it.next();
-      if (znam.has(f.getId()) || f.isTrashed() || !typy.test(f.getMimeType()) || preskocit(f.getName())) continue;
-      if (Date.now() - f.getLastUpdated().getTime() < 30 * 1000) continue;   // ještě se nahrává
-      nalezene.push({ f, kdo });
-    }
-  };
-  projdi(koren, 'Vloženo na Disk');
-  const slozky = koren.getFolders();
-  while (slozky.hasNext()) {
-    const s = slozky.next();
-    if (s.getName() === 'originály' || s.getName() === 'Duplicity') continue;
-    projdi(s, s.getName());
+  const kdo = organizaceProDisk_(ss);
+  const it = slozkaStavu_('kontrola').getFiles();
+  while (it.hasNext() && nalezene.length < limit) {
+    const f = it.next();
+    if (znam.has(f.getId()) || f.isTrashed() || !typy.test(f.getMimeType()) || preskocit(f.getName())) continue;
+    if (Date.now() - f.getLastUpdated().getTime() < 30 * 1000) continue;   // ještě se nahrává
+    nalezene.push({ f, kdo });
   }
   if (!nalezene.length) return 0;
 
@@ -465,6 +448,14 @@ function nactiZDisku_(hned, limit) {
   }
   if (pocet) { try { naplanujZpracovani_(); } catch (e) { /* zpracuje pravidelný běh */ } }
   return pocet;
+}
+
+/** Ručně vložený doklad patří jediné aktivní organizaci (kvůli kontrole IČO odběratele). Když jich je víc, neví se které. */
+function organizaceProDisk_(ss) {
+  const sh = ss.getSheetByName(LIST_ODESILATELE);
+  if (!sh || sh.getLastRow() < 2) return 'Vloženo na Disk';
+  const org = sh.getRange(2, 1, sh.getLastRow() - 1, OD.AKTIVNI).getValues().filter(r => String(r[OD.JMENO - 1]).trim() && r[OD.AKTIVNI - 1] === true);
+  return org.length === 1 ? String(org[0][OD.JMENO - 1]).trim() : 'Vloženo na Disk';
 }
 
 /** ID všech souborů, které už jsou v listech Příjem a Doklady (soubor, stránky, upravený, originál). */
