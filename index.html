@@ -29,19 +29,15 @@
 
   <div id="aplikace" hidden>
 
-    <!-- Kdo posílá: povinné jméno a příjmení, telefon si ho pamatuje (odkaz může použít i zástup) -->
+    <!-- Kdo posílá: určuje osobní odkaz (&j=Jméno), odesílatel nic nevybírá ani nemění -->
+    <div id="bezJmena" class="varovani" hidden>V odkazu chybí Vaše jméno, proto z něj nejde posílat doklady. Otevřete svůj osobní odkaz z e-mailu, nebo si o něj napište na <a href="mailto:info@luxkoupelny.com">info@luxkoupelny.com</a>.</div>
+    <!-- Jen LUX BIG BOSS (lux-doklad.html), když Kolja není mezi odesílateli: jméno se napíše jednou -->
     <div id="kdoZadat" hidden style="margin-bottom:14px">
-      <p style="margin:0 0 8px"><b>Kdo posílá?</b> <span id="kdoPokyn">Vyberte své jméno</span> (stačí jednou, telefon si ho zapamatuje).</p>
-      <div id="kdoSeznam"></div>
-      <button class="tlacitko vedlejsi" id="kdoNovy" hidden>➕ Jsem nový odesílatel</button>
-      <div id="kdoNovyBox">
-        <label for="kdoJmeno">Napište své jméno a příjmení:</label>
-        <input type="text" id="kdoJmeno" autocomplete="name" autocapitalize="words" placeholder="Jméno Příjmení" style="margin-top:6px">
-        <input type="text" id="kdoEmail" inputmode="email" autocomplete="email" placeholder="E-mail pro oznámení (nepovinné)" style="margin-top:6px">
-        <button class="tlacitko hlavni" id="kdoUlozit">Pokračovat</button>
-      </div>
+      <label for="kdoJmeno"><b>Napiš své jméno a příjmení</b> (jen jednou, telefon si ho zapamatuje):</label>
+      <input type="text" id="kdoJmeno" autocomplete="name" autocapitalize="words" placeholder="Jméno Příjmení" style="margin-top:6px">
+      <button class="tlacitko hlavni" id="kdoUlozit">Pokračovat</button>
     </div>
-    <p id="kdoInfo" class="kdo" hidden>👤 Posílá: <b id="kdoText"></b> · <a href="#" id="kdoZmenit">změnit</a></p>
+    <p id="kdoInfo" class="kdo" hidden>👤 Posílá: <b id="kdoText"></b><span id="kdoOprava" hidden> · <a href="#" id="kdoZmenit">opravit</a></span></p>
 
     <div id="cekaWifi" class="varovani" hidden>📶 Doklady čekají na Wi-Fi (máte zapnuté „Odesílat jen přes Wi-Fi“). Až budete na Wi-Fi, otevřete aplikaci a odešlou se samy. Připomínka zůstane v liště oznámení telefonu.
       <button type="button" class="tlacitko vedlejsi male" id="odeslatData" style="margin-top:8px">Odeslat teď přes mobilní data</button></div>
@@ -101,11 +97,12 @@ let maxMb = 25;
 let koncept = null;          // rozpracovaný doklad
 const doklady = [];          // odeslané doklady (fronta): {uid, stav, stranky, poznamka, cislo, text, nazev}
 let poradi = 0, bezi = 0, primeOk = true, primeChyby = 0, overeno = null;
-let zmenaKdo = false, novyKdo = false, osoby = [], kdoVPameti = '';   // kdo posílá (osoba napárovaná k organizaci)
+const BOSS = /\/lux-doklad\.html$/.test(location.pathname);   // Poslat doklad uvnitř LUX BIG BOSS
+let zmenaKdo = false, osoby = [], kdoVPameti = '';   // kdo posílá (osoba napárovaná k organizaci)
 let zakazky = null;          // { seznam: [{id, nazev, lide}], vse: [jména] } – zakázky organizace ze serveru
 const KLIC_ZAK = 'lux-zakazka-' + p.k;   // naposledy vybraná zakázka (dělníci bývají na jedné zakázce víc dní)
 const BEZ = { id: 'bez', nazev: 'Bez zakázky (režie, nářadí, palivo…)' };
-const KLIC_KDO = 'lux-posila-' + p.k;
+const KLIC_KDO = (BOSS ? 'lux-posila-boss-' : 'lux-posila-') + p.k;   // jméno zvlášť, ať se v jednom telefonu nemíchá Kolja s odesílatelem
 // Jen přes Wi-Fi: telefon pozná Wi-Fi / mobilní data jen v Chrome na Androidu (iPhone to neumí → volba se nezobrazí)
 const sit = navigator.connection;
 const umiWifi = !!(sit && 'type' in sit);
@@ -170,10 +167,7 @@ if (!p.s || !p.k) {
   document.getElementById('zahodit').addEventListener('click', zahodit);
   document.getElementById('kdoUlozit').addEventListener('click', ulozKdo);
   document.getElementById('kdoJmeno').addEventListener('keydown', e => { if (e.key === 'Enter') ulozKdo(); });
-  document.getElementById('kdoZmenit').addEventListener('click', e => { e.preventDefault(); zmenaKdo = true; novyKdo = false; vykresli(); });
-  document.getElementById('kdoNovy').addEventListener('click', () => {
-    novyKdo = true; vykresli(); setTimeout(() => document.getElementById('kdoJmeno').focus(), 50);
-  });
+  document.getElementById('kdoZmenit').addEventListener('click', e => { e.preventDefault(); zmenaKdo = true; document.getElementById('kdoJmeno').value = kdo(); vykresli(); });
   addEventListener('beforeunload', e => { if (cekajici() && !cekaNaWifi()) { e.preventDefault(); e.returnValue = ''; } });
   if (umiWifi) {
     const box = document.getElementById('wifiBox'), ch = document.getElementById('jenWifi');
@@ -209,17 +203,15 @@ function platneJmeno(t) { return /^[\p{L}][\p{L}'’.-]+(?: +[\p{L}][\p{L}'’.-
 function ulozKdo() {
   const t = document.getElementById('kdoJmeno').value.replace(/\s+/g, ' ').trim();
   if (!platneJmeno(t)) { zprava('chyba', 'Napište jméno i příjmení, např. Jana Nováková.'); return; }
-  const email = document.getElementById('kdoEmail').value.trim();
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { zprava('chyba', 'E-mail není celý (chybí @ a doména), nebo ho nechte prázdný.'); return; }
   // Napárovat k organizaci (bez signálu se přidá s prvním dokladem)
   if (!osoby.some(x => x.toLowerCase() === t.toLowerCase())) osoby.push(t);
-  api(p, { akce: 'pridat_osobu', k: p.k, jmeno: t, email }).then(d => { if (d && d.osoby) osoby = d.osoby; }).catch(() => {});
-  document.getElementById('kdoJmeno').value = ''; document.getElementById('kdoEmail').value = '';
+  api(p, { akce: 'pridat_osobu', k: p.k, jmeno: t }).then(d => { if (d && d.osoby) osoby = d.osoby; }).catch(() => {});
+  document.getElementById('kdoJmeno').value = '';
   vyberKdo(t);
 }
 function vyberKdo(t) {
   try { localStorage.setItem(KLIC_KDO, t); } catch (e) { /* soukromé okno: platí do zavření */ }
-  kdoVPameti = t; zmenaKdo = false; novyKdo = false; zprava('', ''); vykresli();
+  kdoVPameti = t; zmenaKdo = false; zprava('', ''); vykresli();
 }
 function kdo() { return posila() || kdoVPameti; }
 
@@ -263,7 +255,7 @@ function pridej(ev) {
 
 function odesli() {
   if (!koncept || !koncept.stranky.length) return;
-  if (!kdo()) { zprava('chyba', 'Nahoře napište své jméno a příjmení, pak doklad odešlete.'); vykresli(); return; }
+  if (!kdo()) { zprava('chyba', BOSS ? 'Nahoře napiš své jméno a příjmení, pak doklad odešli.' : 'V odkazu chybí Vaše jméno. Otevřete svůj osobní odkaz z e-mailu.'); vykresli(); return; }
   if (chybiZakazka()) { zprava('chyba', 'Vyberte zakázku, ke které doklad patří.'); vykresli(); return; }
   const d = koncept;
   d.poznamka = document.getElementById('poznamka').value;
@@ -468,21 +460,11 @@ function vykresli() {
 function vykresliHned() {
   const n = koncept ? koncept.stranky.length : 0;
   const jmeno = kdo(), zadat = !jmeno || zmenaKdo;
-  document.getElementById('kdoZadat').hidden = !zadat;
+  document.getElementById('kdoZadat').hidden = !(zadat && BOSS);
+  document.getElementById('bezJmena').hidden = !(zadat && !BOSS);
   document.getElementById('kdoInfo').hidden = zadat;
   document.getElementById('kdoText').textContent = jmeno;
-  if (zadat) {
-    const sez = document.getElementById('kdoSeznam'), mam = osoby.length > 0;
-    sez.innerHTML = '';
-    osoby.forEach(o => {
-      const b = document.createElement('button');
-      b.className = 'tlacitko ' + (o === jmeno ? 'hlavni' : 'vedlejsi'); b.textContent = '👤 ' + o;
-      b.onclick = () => vyberKdo(o); sez.append(b);
-    });
-    document.getElementById('kdoPokyn').textContent = mam ? 'Vyberte své jméno' : 'Napište své jméno a příjmení';
-    document.getElementById('kdoNovy').hidden = !mam || novyKdo;
-    document.getElementById('kdoNovyBox').hidden = mam && !novyKdo;
-  }
+  document.getElementById('kdoOprava').hidden = !(BOSS && !jmenoZOdkazu);
   document.getElementById('zacatek').hidden = n > 0 || zadat;
   document.getElementById('rozpracovano').hidden = n === 0;
   // Zakázka: výběr jen z mých zakázek; dokud není vybraná, odeslat nejde
