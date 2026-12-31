@@ -255,11 +255,11 @@
       <p class="rada" id="radaRezim"></p>
       <button class="tlacitko vedlejsi male" id="smazatVse" hidden>🗑 Smazat trvale všechny zobrazené duplicity</button>
       <div id="seznam"></div>
-      <div id="blokOznameni" hidden>
-        <h2>Schváleno k proplacení, e-mail zatím neodešel</h2>
+      <div id="blokOznameni" hidden><div id="cekaOdeslani" hidden>
+        <h2>Schválené faktury, které čekají na odeslání Koljovi</h2>
         <div id="kOznameni"></div>
         <button class="tlacitko zlate" id="oznamit">✉️ Poslat Koljovi hned</button>
-      </div>
+      </div></div>
      </div>
      <aside class="panel" id="panel"><div class="prazdny">Klepněte na doklad vlevo,<br>zobrazí se tady.</div></aside>
     </div>
@@ -307,7 +307,7 @@ let rezim = 'hotovost';
 const RADY = {
   hotovost: 'Paragony a účtenky zaplacené hotově. Zkontrolujte přečtené údaje a klepněte na <b>Údaje souhlasí</b>. Bez toho doklad nejde do POHODY.',
   karta: 'Paragony a účtenky zaplacené platební kartou. Zkontrolujte přečtené údaje a klepněte na <b>Údaje souhlasí</b>. Bez toho doklad nejde do POHODY.',
-  faktury: 'Faktury, předpisy a smlouvy. Nejdřív <b>Schválit k proplacení</b> (sestavu dostane e-mailem jen Kolja, denně kolem 7:00 ráno nebo hned tlačítkem dole). Schválené doklady pak Vít převede do POHODY.',
+  faktury: 'Faktury, předpisy a smlouvy. Nejdřív <b>Schválit k proplacení</b> (sestavu dostane e-mailem jen Kolja, denně kolem 7:00 ráno; po schválení ji můžete poslat i hned tlačítkem, které se objeví dole). Schválené doklady pak Vít převede do POHODY.',
   duplicity: 'Doklady vyřazené jako jisté duplicity (stejné číslo, dodavatel i částka). Nepočítají se do součtů. <b>Smazat trvale</b> je odstraní z evidence i z Disku.',
   vracene: 'Doklady vrácené odesílatelům k opravě (odešel jim e-mail s důvodem). Nepočítají se do součtů. Opravený doklad odesílatel pošle znovu jako nový. <b>↩ Obnovit</b> vrátí doklad do evidence, <b>Smazat trvale</b> ho odstraní z evidence i z Disku.',
   platby: 'Platební kalendář: neuhrazené faktury a předpisy <b>schválené k proplacení</b> a vystavené na tuto účetní jednotku, podle splatnosti. Neschválené a doklady s jiným nebo chybějícím IČO odběratele sem nepatří. <b>QR platba</b> ukáže kód pro bankovní aplikaci. Zaplacené faktury zmizí samy po načtení výpisu z banky (připravuje se). Chybí-li účet nebo splatnost, doplňte je přes <b>✎ Opravit údaje</b>.',
@@ -816,8 +816,8 @@ function vykresliKontrolu() {
   neozn.forEach(d => (podle[d.kdo] = podle[d.kdo] || []).push(d));
   $('kOznameni').innerHTML = neozn.length ? '<table class="t"><tr><th>Účetní jednotka</th><th class="n">Dokladů</th><th class="n">Částka</th></tr>' +
     Object.keys(podle).map(kdo => '<tr><td>' + esc(kdo) + '</td><td class="n">' + podle[kdo].length + '</td><td class="n">' + kc(podle[kdo].reduce((s, d) => s + czk(d), 0)) +
-      '</td></tr>').join('') + '</table>' : '<p class="rada">Nic nečeká.</p>';
-  $('oznamit').hidden = !neozn.length;
+      '</td></tr>').join('') + '</table>' : '';
+  $('cekaOdeslani').hidden = !neozn.length;   // prázdný seznam by vypadal jako stav faktury nad ním
 }
 
 /** Náhled dokladu: na širokém displeji v pravém panelu, na úzkém přes celou obrazovku. */
