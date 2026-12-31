@@ -109,7 +109,7 @@
       </section>
       <section class="blok osoba">
       <h2>Aplikace LUX BIG BOSS – Kolja</h2>
-      <p class="rada" style="margin-top:0">Jedna aplikace a jeden odkaz pro Kolju (telefon i počítač): <b>Poslat doklad</b>, <b>Zaplatit</b> a <b>Zakázky a lidé</b>. Schválené doklady k proplacení mu chodí e-mailem denně kolem 15:00, přehled plateb každé pondělí ráno a 3 dny před splatností, podepsaný Víťa.</p>
+      <p class="rada" style="margin-top:0">Jedna aplikace a jeden odkaz pro Kolju (telefon i počítač): <b>Poslat doklad</b>, <b>Zaplatit</b> a <b>Zakázky a lidé</b>. Schválené doklady k proplacení mu chodí e-mailem denně kolem 7:00, přehled plateb každé pondělí ráno a 3 dny před splatností, podepsaný Víťa.</p>
       <label class="pole">E-mail Kolji
         <span class="vedle"><input type="email" id="klientEmail" placeholder="E-mail" autocomplete="off"><button class="tlacitko vedlejsi male" id="klientUlozit" style="margin:0">Uložit</button></span></label>
       <p class="kdo" id="klientStav"></p>
@@ -143,7 +143,7 @@
 const p = parametry('lux-sprava');
 // Verze souborů .gs, se kterými tento LUX ADMIN počítá (mění se s každou úpravou .gs).
 // Když na serveru běží starší soubor, LUX ADMIN nahoře upozorní, co vložit.
-const SERVER_VERZE = { sprava: '2026-12-30 18:10', prijem: '2026-12-30 17:30', zpracovani: '2026-12-30 17:30', platby: '2026-12-29 15:20', zakazky: '2026-12-30 16:40' };
+const SERVER_VERZE = { sprava: '2026-12-30 18:10', prijem: '2026-12-31 11:45', zpracovani: '2026-12-31 11:45', platby: '2026-12-29 15:20', zakazky: '2026-12-30 16:40' };
 let data = null;
 const otevreneOrg = new Set();   // rozbalená organizace (vždy nejvýš jedna, zůstane rozbalená po obnovení seznamu)
 const prejmenovano = new Set();

@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 17:30 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-30 17:30';
+// VERZE 2026-12-31 11:45 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2026-12-31 11:45';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -13,7 +13,7 @@ const VERZE_ZPRACOVANI = '2026-12-30 17:30';
  *
  * Spouští se samo (časovače založí uložení klíče ve Správě):
  *   zpracovatDoklady  – po přijetí dokladu a každých 15 minut (dožene i doklady odložené kvůli limitům)
- *   odeslatOznameni   – denně kolem 15:00 (účetní může poslat i hned tlačítkem)
+ *   odeslatOznameni   – denně kolem 7:00 (účetní může poslat i hned tlačítkem)
  */
 
 const LIST_DOKLADY = 'Doklady';
@@ -64,6 +64,7 @@ async function zpracovatDoklady() {
   if (cache.get('zpracovani_bezi')) return;   // už běží jiný běh
   cache.put('zpracovani_bezi', '1', 330);
   try {
+    if (prop_('GEMINI_KLIC', true) && prop_('OZNAM_CAS', true) !== OZNAM_CAS) try { zalozCasovace_(); } catch (e) { /* zkusí se příště */ }
     const ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
     const dk = pripravListDoklady_(ss);
     try { nactiZDisku_(); } catch (e) { /* ručně vložené soubory se zkusí příště */ }
@@ -147,7 +148,8 @@ function naplanujZpracovani_() {
   ScriptApp.newTrigger('zpracovatDoklady').timeBased().after(60 * 1000).create();
 }
 
-/** Založí pravidelné časovače (volá se při uložení klíče ve Správě). */
+const OZNAM_CAS = '7';   // hodina, kdy Koljovi chodí schválené doklady; po změně si časovač přenastaví nejbližší zpracování
+/** Založí pravidelné časovače (volá se při uložení klíče v LUX ADMIN a po změně OZNAM_CAS). */
 function zalozCasovace_() {
   const props = PropertiesService.getScriptProperties();
   const vsechny = ScriptApp.getProjectTriggers();
@@ -156,9 +158,11 @@ function zalozCasovace_() {
     const t = ScriptApp.newTrigger('zpracovatDoklady').timeBased().everyMinutes(15).create();
     props.setProperty('TRIGGER_ZPRAC', t.getUniqueId());
   }
-  if (!ma('odeslatOznameni', 'TRIGGER_OZNAM')) {
-    const t = ScriptApp.newTrigger('odeslatOznameni').timeBased().everyDays(1).atHour(15).create();
+  if (!ma('odeslatOznameni', 'TRIGGER_OZNAM') || props.getProperty('OZNAM_CAS') !== OZNAM_CAS) {
+    vsechny.filter(t => t.getHandlerFunction() === 'odeslatOznameni').forEach(t => ScriptApp.deleteTrigger(t));
+    const t = ScriptApp.newTrigger('odeslatOznameni').timeBased().everyDays(1).atHour(Number(OZNAM_CAS)).nearMinute(0).inTimezone('Europe/Prague').create();
     props.setProperty('TRIGGER_OZNAM', t.getUniqueId());
+    props.setProperty('OZNAM_CAS', OZNAM_CAS);
   }
 }
 
