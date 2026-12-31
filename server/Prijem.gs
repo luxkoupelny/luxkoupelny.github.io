@@ -1,5 +1,5 @@
-// VERZE 2026-12-30 17:30 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_PRIJEM = '2026-12-30 17:30';
+// VERZE 2026-12-31 11:45 · LUX Koupelny · Prijem.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_PRIJEM = '2026-12-31 11:45';
 /**
  * LUX Koupelny – Prijem.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -457,12 +457,13 @@ function nactiZDisku_(hned, limit) {
       const doklad = 'D' + String(cislo).padStart(5, '0');
       const ted = new Date();
       const puvodni = f.getName();
+      const popis = String(f.getDescription() || '');   // faktura z e-mailu (projekt „LUX Faktury z e-mailu“) má v popisu odesílatele a předmět
       const ext = (/\.([a-z0-9]+)$/i.exec(puvodni) || [, pripona_(puvodni, f.getMimeType()) || 'bin'])[1].toLowerCase();
       const den = (/^(\d{4}-\d{2}-\d{2})/.exec(puvodni) || [, Utilities.formatDate(ted, tz, 'yyyy-MM-dd')])[1];
       const nazev = den + '_' + doklad + '.' + ext;
       f.setName(nazev);
       pr.appendRow([ted, kdo, doklad, 1, nazev, Math.round(f.getSize() / 1024),
-        'Vloženo ručně na Disk (původní název: ' + puvodni.slice(0, 200) + ')', f.getUrl(), 'disk-' + f.getId(), 'Hotovo', '']);
+        (popis.indexOf('E-mail od ') === 0 ? popis.slice(0, 350) + ' (' : 'Vloženo ručně na Disk (původní název: ') + puvodni.slice(0, 200) + ')', f.getUrl(), 'disk-' + f.getId(), 'Hotovo', '']);
       const r = jmena.indexOf(kdo);
       if (r >= 0) od.getRange(r + 2, OD.POCET).setValue((Number(od.getRange(r + 2, OD.POCET).getValue()) || 0) + 1);
       pocet++;
