@@ -1,5 +1,5 @@
-// VERZE 2026-12-31 11:45 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
-const VERZE_ZPRACOVANI = '2026-12-31 11:45';
+// VERZE 2027-01-01 20:38 · LUX Koupelny · Zpracovani.gs   (při vložení zkontrolujte v LUX ADMIN → Nastavení → Verze serveru)
+const VERZE_ZPRACOVANI = '2027-01-01 20:38';
 /**
  * LUX Koupelny – Zpracovani.gs   (samostatná kopie aplikace LENKA)
  * ----------------------------------------------------------------------------
@@ -34,6 +34,8 @@ const DK = {
   DAVKA: 46,      // dávka exportu do POHODY (dokud import nepotvrdí Vít, doklad není zaúčtovaný a nejde exportovat znovu)
   MISTO: 47,      // kde soubor na Disku leží (kontrola / schvalene / duplicity / vracene / 2027/01), řídí srovnejSlozky_
   NEPLATCE: 44,   // dodavatel není plátce DPH: jak se to ví ('na dokladu', 'ARES', 'ručně'), jinak prázdné
+  DOD_ADRESA: 48, // sídlo dodavatele na dokladu (jen faktury a smlouvy), porovnává se s ARES
+  OVERENI: 49,    // kdy se dodavatel ověřil v ARES a registru plátců DPH; prázdné = ověří se při dalším běhu
 };
 const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu', 'Splatnost', 'Dodavatel', 'IČO',
   'Číslo dokladu', 'Var. symbol', 'Popis', 'Částka vč. DPH', 'Měna', 'Úhrada', 'Čitelnost', 'Upozornění', 'Kontrola',
@@ -41,7 +43,8 @@ const DK_HLAVICKA = ['Doklad', 'Přijato', 'Odesílatel', 'Druh', 'Datum dokladu
   'Poznámka účetní', 'Stav zpracování', 'Pokusy', 'Závažnost', 'Zaúčtováno', 'Otisk souboru', 'Není duplicita',
   'Odběratel na dokladu', 'IČO odběratele', 'Odeslal(a)',
   'DUZP', 'DIČ dodavatele', 'Základ 21 %', 'DPH 21 %', 'Základ 12 %', 'DPH 12 %', 'Bez DPH (0 %, osvobozeno)', 'Účet dodavatele',
-  'Zaplaceno', 'Úhrada podle výpisu', 'PDP – sazba samovyměření', 'Neplátce DPH', 'Datum přijetí (opravené)', 'Dávka do POHODY', 'Umístění na Disku'];
+  'Zaplaceno', 'Úhrada podle výpisu', 'PDP – sazba samovyměření', 'Neplátce DPH', 'Datum přijetí (opravené)', 'Dávka do POHODY', 'Umístění na Disku',
+  'Sídlo dodavatele na dokladu', 'Dodavatel ověřen v registrech'];
 const DRUHY = { hotovost: 'Hotovost', karta: 'Platba kartou', faktura: 'Faktura', predpis: 'Předpis', jine: 'Jiné' };
 /** Zaplaceno na místě (hotově nebo kartou): neschvaluje se, jen zaúčtuje. */
 const naMiste_ = druh => druh === 'hotovost' || druh === 'karta';
@@ -114,6 +117,7 @@ async function zpracovatDoklady() {
     }
     if (zmena) prepocitejMesice_(ss);
     if (zmena) { kontrolaDuplicit_(ss); naplanujSrovnani_(); }
+    if (Date.now() - zacatek < 4.5 * 60 * 1000) overDodavatele_(ss);   // jinak za 15 minut
   } finally {
     cache.remove('zpracovani_bezi');
   }
@@ -287,6 +291,8 @@ async function zpracujDoklad_(ss, dk, radek, data, klic) {
   [[DK.ZAKLAD21, roz.z21], [DK.DPH21, roz.d21], [DK.ZAKLAD12, roz.z12], [DK.DPH12, roz.d12], [DK.ZAKLAD0, roz.z0]].forEach(([sl, h]) => nastav(sl, h));
   nastav(DK.NEPLATCE, neplatce);
   if (neplatce) srovnejNeplatce_(radekData);
+  nastav(DK.DOD_ADRESA, v.smlouva === true || v.druh === 'faktura' ? String(v.dodavatel_adresa || '').slice(0, 200) : '');
+  nastav(DK.OVERENI, '');   // ARES a registr plátců DPH: overDodavatele_ na konci běhu
   nastav(DK.UCET, ucetDodavatele_(v.ucet, v.iban));
   // Účet z faktury s chybným kontrolním součtem nebo neznámou bankou = ověřit (AI mohla špatně přečíst číslice)
   const ku = kontrolaUctu_(radekData[DK.UCET - 1]);
@@ -346,7 +352,7 @@ function textZaokrouhleni_(castka, soucet, mena) {
 /** Výstrahy, které mají smysl jen u plátce DPH. */
 const RE_JEN_PLATCE = /^(Sazba DPH |Chybí sazba a výše DPH$|Chybí datum zdanitelného plnění)/;
 /** Texty, které jsou jen poznámka (ℹ️), ne výstraha. */
-const RE_JEN_POZNAMKA = /^(AI: |Zaokrouhlení )/;
+const RE_JEN_POZNAMKA = /^(AI: |Zaokrouhlení |Info: )/;
 
 const TOLERANCE_DPH = 0.03;           // DPH na dokladu × vypočtená (základ × sazba): nejvýš 3 haléře
 const TOLERANCE_ZAOKROUHLENI = 0.99;  // základ + DPH × částka v celých Kč (zaokrouhlení); u částky s haléři platí TOLERANCE_DPH
@@ -416,10 +422,20 @@ function zjistiNeplatce_(v) {
 
 /** Registrace k DPH podle ARES: { IČO: 'neplatce' | 'platce' | 'nejasne' }; IČO, u kterého ARES neodpověděl, ve výsledku chybí. */
 function stavyDphAres_(seznam) {
+  const zaznamy = aresZaznamy_(seznam), vysledek = {};
+  Object.keys(zaznamy).forEach(ico => { vysledek[ico] = zaznamy[ico].neni ? 'nejasne' : zaznamy[ico].dph; });   // IČO v registru není – nejspíš špatně přečtené
+  return vysledek;
+}
+
+/**
+ * Záznamy z ARES: { IČO: { neni: true } | { nazev, adresy, zanik, dph, dic, dicSk } }. IČO, u kterého ARES neodpověděl, ve výsledku chybí.
+ * jenCache = true: nic se nestahuje, jen co se zjistilo v posledních 6 hodinách.
+ */
+function aresZaznamy_(seznam, jenCache) {
   const cache = CacheService.getScriptCache(), vysledek = {};
   const ica = seznam.map(icoZTextu_).filter((x, i, a) => x && icoPlatne_(x) && a.indexOf(x) === i);
-  const chybi = ica.filter(ico => { const c = cache.get('dph_' + ico); if (c) vysledek[ico] = c; return !c; });
-  for (let i = 0; i < chybi.length; i += 20) {
+  const chybi = ica.filter(ico => { const c = cache.get('ares_' + ico); if (c) vysledek[ico] = JSON.parse(c); return !c; });
+  for (let i = 0; i < chybi.length && !jenCache; i += 20) {
     const davka = chybi.slice(i, i + 20);
     let odpovedi;
     try {
@@ -427,16 +443,24 @@ function stavyDphAres_(seznam) {
         muteHttpExceptions: true, headers: { Accept: 'application/json' } })));
     } catch (e) { break; }   // ARES nejde kontaktovat
     odpovedi.forEach((o, k) => {
-      const kod = o.getResponseCode();
-      let stav = '';
-      if (kod === 404) stav = 'nejasne';   // IČO v registru není – nejspíš špatně přečtené
-      else if (kod === 200) {
-        try { stav = stavDphZAres_(JSON.parse(o.getContentText())); } catch (e) { /* nečitelná odpověď */ }
-      }
-      if (stav) { vysledek[davka[k]] = stav; cache.put('dph_' + davka[k], stav, 21600); }
+      let z = null;
+      try { z = zaznamZAres_(o.getResponseCode(), JSON.parse(o.getContentText())); } catch (e) { /* nečitelná odpověď */ }
+      if (z) { vysledek[davka[k]] = z; cache.put('ares_' + davka[k], JSON.stringify(z), 21600); }
     });
   }
   return vysledek;
+}
+
+/** Odpověď ARES → záznam, nebo null. 404 platí jen s výslovným NENALEZENO (ne když ARES změní adresu služby). */
+function zaznamZAres_(kod, j) {
+  if (kod === 404) return /NENALEZEN/.test(String(j.kod) + ' ' + String(j.subKod)) ? { neni: true } : null;
+  if (kod !== 200 || !j.ico) return null;
+  const s = j.sidlo || {}, d = j.adresaDorucovaci || {};
+  const sidlo = s.textovaAdresa || [[s.nazevUlice || s.nazevCastiObce || s.nazevObce, [s.cisloDomovni, s.cisloOrientacni].filter(Boolean).join('/')].filter(Boolean).join(' '),
+    [s.psc, s.nazevObce].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return { nazev: String(j.obchodniJmeno || '').trim(), zanik: String(j.datumZaniku || '').slice(0, 10), dph: stavDphZAres_(j),
+    adresy: [sidlo, [d.radekAdresy1, d.radekAdresy2, d.radekAdresy3].filter(Boolean).join(', ')].map(x => String(x || '').trim()).filter(Boolean),
+    dic: cisloDic_(j.dic), dicSk: cisloDic_(j.dicSkDph) };
 }
 
 /** Zaniklá registrace nebo členství ve skupině DPH = nejasné (v době dokladu mohl být plátce). */
@@ -487,6 +511,197 @@ function polozkySedi_(soucet, castka, zaklad) {
 }
 
 /** Účet dodavatele: český tvar [předčíslí-]číslo/kód banky, jinak IBAN (pro QR platbu). */
+// ============================================================================
+// OVĚŘENÍ DODAVATELE V REGISTRECH (ARES + registr plátců DPH Finanční správy)
+//   1. IČO v ARES existuje a subjekt nezanikl (zaniklý z ARES zmizí, vypadá stejně jako neexistující).   2. Název a sídlo souhlasí s ARES (jen faktury a smlouvy, ne účtenky a předpisy).
+//   3. Kdo účtuje DPH nebo přenáší daňovou povinnost, je plátce.   4. Nespolehlivý plátce, zveřejněný účet.
+// Jen oranžová upozornění, schválení neblokují. Když registr neodpoví, doklad dostane poznámku „Info: … zkusí se znovu“ a ověří se při dalším běhu.
+// ============================================================================
+const RE_DODAVATEL = /^(IČO dodavatele \d+ v registru ARES není|Dodavatel podle ARES |(Název|Sídlo) dodavatele „|Dodavatel účtuje DPH|Dodavatel přenáší daň|NESPOLEHLIVÝ PLÁTCE|Účet dodavatele \S+ není zveřejněný|Info: )/;
+/** Nálezy, kvůli kterým LUX může ručit za DPH nebo přijít o odpočet: doplní se i ke schválenému nebo vyřešenému dokladu. */
+const RE_DODAVATEL_VAZNE = /^(Dodavatel účtuje DPH|Dodavatel přenáší daň|NESPOLEHLIVÝ PLÁTCE|Účet dodavatele |Info: dodavatel zatím)/;
+const RUCENI_UCET_OD = 540000;   // § 109 odst. 2 písm. c) zákona o DPH: dvojnásobek limitu pro platby v hotovosti (270 000 Kč)
+
+// Dosavadní adresa služby a adresa uvedená v jejím popisu (WSDL) po přesunu na portál MOJE daně
+const ADRESY_REGISTRU_DPH = ['https://adisrws.mfcr.cz/adistc/axis2/services/rozhraniCRPDPH.rozhraniCRPDPHSOAP', 'https://mojedane.gov.cz/dpr/axis2/services/rozhraniCRPDPH.rozhraniCRPDPHSOAP'];
+
+/** 'CZ 123' → '123' (registr plátců DPH se ptá na DIČ bez CZ); cizí nebo nečitelné DIČ → ''. */
+function cisloDic_(t) {
+  const m = /^(?:CZ)?(\d{8,10})$/.exec(String(t || '').replace(/\s/g, '').toUpperCase());
+  return m ? m[1] : '';
+}
+
+/** Zahraniční dodavatel: české registry ho neznají (slovenské IČO vypadá stejně jako české). */
+function zahranicni_(r) {
+  const dic = String(r[DK.DIC - 1] || '').replace(/\s/g, '').toUpperCase(), ucet = String(r[DK.UCET - 1] || '');
+  if (/^CZ/.test(dic)) return false;
+  return /^[A-Z]{2}[0-9A-Z]/.test(dic) || /^(?!CZ)[A-Z]{2}\d{2}/.test(ucet) || /slovensk|slovakia|polsk|poland|deutschland|nemeck|germany|osterreich|rakousk|austria/.test(bezDiakritiky_(r[DK.DOD_ADRESA - 1]));
+}
+
+/**
+ * Registr plátců DPH (webová služba Finanční správy, nejvýš 100 DIČ na dotaz):
+ * { DIČ bez CZ: { stav: 'ANO' (nespolehlivý) | 'NE' | 'NENALEZEN', od, ucty } }. Bez odpovědi DIČ ve výsledku chybí.
+ */
+function platciDph_(seznam, jenCache) {
+  const cache = CacheService.getScriptCache(), vysledek = {};
+  const chybi = seznam.filter((x, i, a) => x && a.indexOf(x) === i).filter(d => { const c = cache.get('platce_' + d); if (c) vysledek[d] = JSON.parse(c); return !c; });
+  for (let i = 0; i < chybi.length && !jenCache; i += 100) {
+    let odpoved = {};
+    for (const adresa of ADRESY_REGISTRU_DPH) try {
+      const r = UrlFetchApp.fetch(adresa, {
+        method: 'post', contentType: 'text/xml; charset=utf-8', muteHttpExceptions: true,
+        headers: { SOAPAction: 'http://adis.mfcr.cz/rozhraniCRPDPH/getStatusNespolehlivyPlatce' },
+        payload: '<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:roz="http://adis.mfcr.cz/rozhraniCRPDPH/">' +
+          '<soapenv:Body><roz:StatusNespolehlivyPlatceRequest>' + chybi.slice(i, i + 100).map(d => '<roz:dic>' + d + '</roz:dic>').join('') +
+          '</roz:StatusNespolehlivyPlatceRequest></soapenv:Body></soapenv:Envelope>' });
+      if (r.getResponseCode() === 200) odpoved = platciZXml_(r.getContentText('UTF-8'));
+      if (Object.keys(odpoved).length) break;
+    } catch (e) { /* registr nejde kontaktovat, zkusí se další adresa */ }
+    Object.keys(odpoved).forEach(d => {
+      vysledek[d] = odpoved[d];
+      try { cache.put('platce_' + d, JSON.stringify(odpoved[d]), 21600); } catch (e) { /* příliš mnoho účtů na mezipaměť */ }
+    });
+  }
+  return vysledek;
+}
+
+/** XML odpověď registru plátců DPH → záznamy. Jiný stav služby než 0 (údržba, výpadek) = žádná odpověď. */
+function platciZXml_(xml) {
+  const atr = (t, k) => { const m = new RegExp('\\b' + k + '\\s*=\\s*["\']([^"\']*)["\']').exec(t || ''); return m ? m[1].trim() : ''; };
+  const sluzba = /<(?:[\w-]+:)?status\s([^>]*)>/.exec(xml), vysledek = {};
+  if (!sluzba || atr(sluzba[1], 'statusCode') !== '0') return vysledek;
+  const dnes = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const re = /<(?:[\w-]+:)?statusPlatceDPH\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w-]+:)?statusPlatceDPH>)/g;
+  let m;
+  while ((m = re.exec(xml))) {
+    const dic = cisloDic_(atr(m[1], 'dic')), stav = atr(m[1], 'nespolehlivyPlatce').toUpperCase();
+    if (!dic || ['ANO', 'NE', 'NENALEZEN'].indexOf(stav) < 0) continue;
+    const ucty = [], reU = /<(?:[\w-]+:)?ucet\b([^>]*)>([\s\S]*?)<\/(?:[\w-]+:)?ucet>/g;
+    let u;
+    while ((u = reU.exec(m[2] || ''))) {
+      const konec = atr(u[1], 'datumZverejneniUkonceni').slice(0, 10);
+      if (konec && konec < dnes) continue;
+      const c = /<(?:[\w-]+:)?(?:ne)?standardniUcet\b([^>]*)>/.exec(u[2]);
+      if (!c) continue;
+      const banka = atr(c[1], 'kodBanky'), pred = atr(c[1], 'predcisli');
+      ucty.push(klicUctu_((pred ? pred + '-' : '') + atr(c[1], 'cislo') + (banka ? '/' + banka : '')));
+    }
+    vysledek[dic] = { stav, od: atr(m[1], 'datumZverejneniNespolehlivosti').slice(0, 10), ucty };
+  }
+  return vysledek;
+}
+
+/** Jednotný tvar účtu pro porovnání: bez úvodních nul, český IBAN převedený na předčíslí-číslo/banka. */
+function klicUctu_(ucet) {
+  const u = String(ucet || '').replace(/\s/g, '').toUpperCase(), nuly = t => String(t || '').replace(/^0+/, '');
+  const i = /^CZ\d{2}(\d{4})(\d{6})(\d{10})$/.exec(u), m = i ? [0, i[2], i[3], i[1]] : /^(?:(\d{1,6})-)?(\d{1,10})\/(\d{4})$/.exec(u);
+  return m ? (nuly(m[1]) ? nuly(m[1]) + '-' : '') + nuly(m[2]) + '/' + m[3] : u;
+}
+
+/** Je na uloženém dokladu vyčíslená DPH? */
+function maDphRadek_(r) {
+  return maDph_([{ sazba: 21, zaklad: r[DK.ZAKLAD21 - 1], dan: r[DK.DPH21 - 1] }, { sazba: 12, zaklad: r[DK.ZAKLAD12 - 1], dan: r[DK.DPH12 - 1] }, { sazba: 0, zaklad: r[DK.ZAKLAD0 - 1] }], r[DK.CASTKA - 1]);
+}
+
+/** DIČ, pod kterými se dodavatel hledá v registru plátců: podle ARES, skupina DPH, z dokladu, podle IČO. */
+function dicDodavatele_(r, ares) {
+  const a = ares || {}, ico = icoZTextu_(r[DK.ICO - 1]);
+  return [a.dic, a.dicSk, cisloDic_(r[DK.DIC - 1]), icoPlatne_(ico) ? ico : ''].filter((x, i, p) => x && p.indexOf(x) === i);
+}
+
+/** Porovná doklad s registry. Vrací { texty, hotovo }; hotovo = false, když některý registr neodpověděl. */
+function posudDodavatele_(r, aresVse, platci) {
+  if (zahranicni_(r)) return { texty: [], hotovo: true };
+  const texty = [], ico = icoZTextu_(r[DK.ICO - 1]), druh = klicDruhu_(r[DK.DRUH - 1]);
+  const jeIco = icoPlatne_(ico), ares = jeIco ? aresVse[ico] : null;
+  const cisty = (t, n) => String(t || '').replace(/;/g, ',').replace(/\s+/g, ' ').trim().slice(0, n);   // „; “ odděluje upozornění
+  const datum = t => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t); return m ? Number(m[3]) + '. ' + Number(m[2]) + '. ' + m[1] : ''; };
+  let hotovo = !jeIco || !!ares;
+  if (ares && ares.neni) texty.push('IČO dodavatele ' + ico + ' v registru ARES není – dodavatel zanikl, nebo je IČO špatně přečtené');
+  else if (ares) {
+    if (ares.zanik && ares.zanik <= Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')) texty.push('Dodavatel podle ARES zanikl ' + datum(ares.zanik));
+    if (druh === 'faktura' || druh === 'jine') {   // na účtence bývá obchodní značka a adresa prodejny, na předpisu pobočka úřadu
+      const jmeno = cisty(r[DK.DODAVATEL - 1], 80), bezTitulu = t => bezDiakritiky_(t).replace(/\b(ing|mgr|bc|arch|judr|mudr|phdr|rndr|dis|phd|mba)\b/g, ' ');
+      if (jmeno && ares.nazev && !podobnyNazev_(bezTitulu(jmeno), bezTitulu(ares.nazev))) texty.push('Název dodavatele „' + jmeno + '“ nesedí s ARES („' + cisty(ares.nazev, 100) + '“)');
+      const adresa = cisty(r[DK.DOD_ADRESA - 1], 100);
+      if (adresa && ares.adresy.length && !ares.adresy.some(a => podobnaAdresa_(adresa, a))) texty.push('Sídlo dodavatele „' + adresa + '“ nesedí s ARES („' + cisty(ares.adresy[0], 100) + '“)');
+    }
+  }
+  // Registr plátců DPH (neplátce podle dokladu nebo ARES se v něm nehledá)
+  const pdp = !!r[DK.PDP - 1], dph = maDphRadek_(r);
+  if (!r[DK.NEPLATCE - 1]) {
+    const dic = dicDodavatele_(r, ares), zaznamy = dic.map(d => platci[d]), platce = zaznamy.find(x => x && x.stav !== 'NENALEZEN');
+    const uplne = zaznamy.every(Boolean);
+    const castka = typeof r[DK.CASTKA - 1] === 'number' ? r[DK.CASTKA - 1] : 0;
+    if (platce) {
+      if (platce.stav === 'ANO') texty.push('NESPOLEHLIVÝ PLÁTCE DPH' + (platce.od ? ' (od ' + datum(platce.od) + ')' : '') + (dph ? ' – při zaplacení ručíte za jeho DPH' : ''));
+      const ucet = String(r[DK.UCET - 1] || '');
+      if (ucet && !naMiste_(druh) && !kontrolaUctu_(ucet).chyba) {
+        const ruceni = dph && castka > RUCENI_UCET_OD ? ' – u platby nad 540 000 Kč ručíte za jeho DPH' : '';
+        if (platce.ucty.indexOf(klicUctu_(ucet)) < 0 && (platce.ucty.length || ruceni)) texty.push('Účet dodavatele ' + ucet + ' není zveřejněný v registru plátců DPH' + ruceni);
+        else if (!platce.ucty.length) texty.push('Info: dodavatel nemá v registru plátců DPH zveřejněný žádný účet');
+      }
+    } else if (!uplne) {
+      hotovo = false;
+      if ((dph || pdp) && ares && ares.dph === 'neplatce') texty.push((dph ? 'Dodavatel účtuje DPH' : 'Dodavatel přenáší daň') + ', ale podle ARES není plátce DPH');
+    } else if (dic.length && (dph || pdp) && hotovo) {
+      if (ares && ares.dph === 'platce') texty.push('Info: spolehlivost plátce DPH se nepodařilo ověřit (DIČ v registru nenalezeno)');
+      else texty.push((dph ? 'Dodavatel účtuje DPH' : 'Dodavatel přenáší daň') + ', ale v registru plátců DPH není');
+    }
+  }
+  if (!hotovo) texty.push('Info: dodavatel zatím není ověřený, registr neodpovídá, zkusí se znovu');
+  return { texty, hotovo };
+}
+
+/** Zapíše nálezy do řádku dokladu. Schválený nebo vyřešený doklad dostane jen vážné nálezy (DPH, účet). */
+function zapisOvereni_(r, v) {
+  const puvodni = String(r[DK.UPOZORNENI - 1] || ''), vyreseno = /^Vyřešeno: /.test(puvodni);
+  const jenVazne = vyreseno || r[DK.KONTROLA - 1] === 'Zkontrolováno';
+  const nove = jenVazne ? v.texty.filter(t => RE_DODAVATEL_VAZNE.test(t)) : v.texty;
+  r[DK.OVERENI - 1] = v.hotovo ? 'ověřeno ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd. M. yyyy') : '';
+  if (vyreseno && (!v.hotovo || !nove.length)) return;
+  const stare = vyreseno ? [] : puvodni.split('; ').filter(Boolean), zbyle = stare.filter(t => !RE_DODAVATEL.test(t));
+  const text = zbyle.concat(nove).join('; ');
+  if (text === puvodni) return;
+  r[DK.UPOZORNENI - 1] = text;
+  const vystraha = t => !RE_JEN_POZNAMKA.test(t);
+  if (nove.some(vystraha)) r[DK.ZAVAZNOST - 1] = Math.max(Number(r[DK.ZAVAZNOST - 1]) || 0, 1);
+  else if (stare.filter(vystraha).length > zbyle.filter(vystraha).length) prepocitejUpozorneni_(r, {});   // výstraha pominula
+}
+
+/** Ověří dodavatele u dokladů, které to ještě nemají (nové, starší nezaúčtované a ty, u kterých registr neodpověděl). Nejvýš 60 najednou. */
+function overDodavatele_(ss) {
+  const dk = pripravListDoklady_(ss);
+  if (dk.getLastRow() < 2) return;
+  const nacti = () => dk.getRange(2, 1, dk.getLastRow() - 1, DK_HLAVICKA.length).getValues();
+  const ceka = r => r[DK.DOKLAD - 1] && String(r[DK.STAV - 1]) === 'Hotovo' && !r[DK.OVERENI - 1] && !r[DK.ZAUCTOVANO - 1] && !r[DK.DAVKA - 1] && r[DK.KONTROLA - 1] !== 'Vráceno';
+  const radky = nacti().filter(ceka).slice(-60);
+  if (!radky.length) return;
+  const ares = aresZaznamy_(radky.filter(r => !zahranicni_(r)).map(r => r[DK.ICO - 1]));
+  const platci = platciDph_([].concat(...radky.filter(r => !zahranicni_(r) && !r[DK.NEPLATCE - 1]).map(r => dicDodavatele_(r, ares[icoZTextu_(r[DK.ICO - 1])]))));
+  const cisla = new Set(radky.map(r => String(r[DK.DOKLAD - 1])));
+  // Zápis až po stažení a z čerstvých hodnot, aby se nepřepsala úprava účetní
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20 * 1000)) return;   // zkusí se při dalším běhu
+  try {
+    nacti().forEach((r, i) => {
+      if (!ceka(r) || !cisla.has(String(r[DK.DOKLAD - 1]))) return;
+      const pred = r.slice();
+      zapisOvereni_(r, posudDodavatele_(r, ares, platci));
+      [DK.UPOZORNENI, DK.ZAVAZNOST, DK.OVERENI].forEach(c => { if (r[c - 1] !== pred[c - 1]) dk.getRange(i + 2, c).setValue(r[c - 1]); });
+    });
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+}
+
+/** Po opravě údajů: znovu porovnat s tím, co se z registrů ví (bez stahování); když to nestačí, doplní se při dalším běhu. */
+function preverDodavatele_(r) {
+  const ares = aresZaznamy_([r[DK.ICO - 1]], true);
+  const v = posudDodavatele_(r, ares, platciDph_(dicDodavatele_(r, ares[icoZTextu_(r[DK.ICO - 1])]), true));
+  if (!v.hotovo) v.texty = v.texty.filter(t => !/^Info: dodavatel zatím/.test(t));   // registr nevypadl, jen se ho ještě nikdo neptal
+  zapisOvereni_(r, v);
+}
+
 /** Kontrola účtu: české číslo modulo 11 (předčíslí i číslo), kód banky podle číselníku ČNB, IBAN modulo 97.
  *  Vrací { chyba } (účet je určitě špatně), nebo { varovani } (neznámý kód banky), nebo {}. */
 const KODY_BANK_ = '0100 0300 0600 0710 0800 2010 2060 2070 2100 2200 2220 2250 2260 2275 2600 2700 3030 3050 3060 3500 4000 4300 5500 5800 6000 6100 6200 6210 6300 6363 6700 6800 7910 7950 7960 7970 7990 8030 8040 8060 8090 8150 8190 8198 8199 8200 8220 8250 8255 8265 8270 8280 8293 8299 8500'.split(' ');
@@ -1137,6 +1352,9 @@ function opravDoklad_(p) {
   const radek = i + 2;
   const r = dk.getRange(radek, 1, 1, DK_HLAVICKA.length).getValues()[0];
   nesmiBytUzavreny_(r);
+  // Údaje, na kterých závisí ověření dodavatele v registrech
+  const proOvereni = () => JSON.stringify([r[DK.DODAVATEL - 1], r[DK.UCET - 1], r[DK.DRUH - 1], r[DK.PDP - 1], r[DK.NEPLATCE - 1], maDphRadek_(r), r[DK.CASTKA - 1] > RUCENI_UCET_OD]);
+  const predOpravou = proOvereni();
   if (p.prijeti !== undefined) {   // stejný den jako přijetí do aplikace = bez opravy
     const d = datumZTextu_(p.prijeti);
     if (String(p.prijeti).trim() && !d) throw new Error('Neplatné datum přijetí.');
@@ -1178,6 +1396,7 @@ function opravDoklad_(p) {
   }
   if (p.poznamka !== undefined) r[DK.POZN_UCETNI - 1] = String(p.poznamka).slice(0, 500);
   prepocitejUpozorneni_(r, p);
+  if (proOvereni() !== predOpravou) try { preverDodavatele_(r); } catch (e) { r[DK.OVERENI - 1] = ''; }
   if (p.vyreseno) { r[DK.ZAVAZNOST - 1] = 0; r[DK.UPOZORNENI - 1] = r[DK.UPOZORNENI - 1] ? 'Vyřešeno: ' + String(r[DK.UPOZORNENI - 1]).replace(/^Vyřešeno: /, '') : ''; }
   dk.getRange(radek, DK.VS).setNumberFormat('@'); dk.getRange(radek, DK.UCET).setNumberFormat('@');
   dk.getRange(radek, 1, 1, DK_HLAVICKA.length).setValues([r]);
@@ -1403,7 +1622,7 @@ function pripravListDoklady_(ss) {
     if (!sh.getRange(1, DK_HLAVICKA.length).getValue()) {
       sh.getRange(1, 1, 1, DK_HLAVICKA.length).setValues([DK_HLAVICKA]);
       [DK.ZAUCTOVANO, DK.PRIJETI].forEach(c => sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('d.M.yyyy'));
-      [DK.DAVKA, DK.MISTO].forEach(c => sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('@'));
+      [DK.DAVKA, DK.MISTO, DK.DOD_ADRESA, DK.OVERENI].forEach(c => sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('@'));
     }
     return sh;
   }
@@ -1415,7 +1634,7 @@ function pripravListDoklady_(ss) {
   const n = sh.getMaxRows() - 1;
   sh.getRange(2, DK.PRIJATO, n, 1).setNumberFormat('d.M.yyyy H:mm');
   [DK.DATUM, DK.SPLATNOST, DK.KONTROLA_DNE, DK.OZNAMENO, DK.ZAUCTOVANO, DK.DUZP, DK.ZAPLACENO, DK.PRIJETI].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('d.M.yyyy'));
-  [DK.DAVKA, DK.MISTO].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('@'));
+  [DK.DAVKA, DK.MISTO, DK.DOD_ADRESA, DK.OVERENI].forEach(c => sh.getRange(2, c, n, 1).setNumberFormat('@'));
   sh.getRange(2, DK.CASTKA, n, 1).setNumberFormat('#,##0.00');
   sh.getRange(2, DK.ICO, n, 1).setNumberFormat('@'); sh.getRange(2, DK.VS, n, 1).setNumberFormat('@');
   sh.setColumnWidth(DK.DODAVATEL, 180); sh.setColumnWidth(DK.POPIS, 220); sh.setColumnWidth(DK.UPOZORNENI, 260);
