@@ -114,7 +114,7 @@
     .nahled .lista button, .nahled .lista a { font: inherit; font-size: .9rem; padding: 7px 12px; border-radius: 8px; border: 0; background: #fff; color: #13253d; cursor: pointer; text-decoration: none; }
     .nahled .lista button.aktivni { background: #ba9344; color: #fff; }
     .nahled iframe { flex: 1; width: 100%; border: 0; border-radius: 8px; background: #fff; }
-    .uprava { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; background: #f6f8fa; padding: 8px; border-radius: 8px; }
+    .uprava { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; background: #f6f8fa; padding: 8px; border-radius: 8px; }
     .uprava label { font-size: .75rem; color: var(--seda); }
     .uprava .cela { grid-column: 1 / -1; }
     .uprava label.prepinac { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
@@ -680,6 +680,7 @@ function formularUpravy(d) {
   f.innerHTML = '<div><label>Druh</label><select name="druh">' + Object.keys(DRUH).map(k => '<option value="' + k + '"' + (k === z.druh ? ' selected' : '') + '>' + DRUH[k] + '</option>').join('') + '</select></div>' +
     '<div><label>Datum dokladu</label><input type="date" name="datum" value="' + esc(z.datum) + '"></div>' +
     (z.prijeti ? '<div><label title="Kdy doklad opravdu přišel (třeba e-mailem). Předvyplněný je den přijetí do aplikace.">Datum přijetí</label><input type="date" name="prijeti" value="' + esc(z.prijeti) + '"></div>' : '') +
+    '<div><label>IČO dodavatele</label><input type="text" inputmode="numeric" name="ico" value="' + esc(z.ico || '') + '"></div>' +
     '<div style="grid-column:span 2"><label>Dodavatel</label><input type="text" name="dodavatel" value="' + esc(z.dodavatel) + '"></div>' +
     '<div style="grid-column:span 2"><label>Režim DPH</label><select name="pdp">' +
       [['', 'Běžný (DPH na dokladu)'], ['N', 'Neplátce DPH']].concat(naMiste(z.druh) && !z.pdp ? [] : [['21', 'Přenesená daňová povinnost, 21 %'], ['12', 'Přenesená daňová povinnost, 12 %']])
@@ -701,16 +702,19 @@ function formularUpravy(d) {
     const ku = h('ucet') ? kontrolaUctu(h('ucet').value) : {};
     if (ku.chyba) { toast('⚠️ ' + ku.chyba); h('ucet').focus(); h('ucet').style.borderColor = '#b3261e'; return; }
     const zvolenyRezim = h('pdp').value;
+    const cislice = t => String(t || '').replace(/\D/g, '').replace(/^0+/, ''), zmenaIco = h('ico').value.trim() !== String(z.ico || '').trim();
     const ok = await volej('ucetni_oprava', { doklad: d.doklad, druh: h('druh').value, datum: h('datum').value, castka: h('castka').value,
-      dodavatel: h('dodavatel').value, ...(h('prijeti') ? { prijeti: h('prijeti').value } : {}), poznamka: h('poznamka').value,
+      dodavatel: h('dodavatel').value, ...(zmenaIco ? { ico: h('ico').value } : {}), ...(h('prijeti') ? { prijeti: h('prijeti').value } : {}), poznamka: h('poznamka').value,
       ...(h('ucet') ? { splatnost: h('splatnost').value, vs: h('vs').value, ucet: h('ucet').value } : {}), pdp: h('pdp').value, ...(rozpis.zmena ? { dph: rozpis.radky } : {}), vyreseno: !!(h('vyreseno') && h('vyreseno').checked) }, ev.target);
+    if (!ok && zmenaIco) toast('⚠️ Neuloženo, důvod je nahoře na stránce');
     if (ok) {
       otevrene.delete(d.doklad); vykresli();
       // Starší server rozpis DPH neumí uložit – neříkat „Uloženo“, když se neuložil
       const po = data.doklady.find(x => x.doklad === d.doklad);
       const ulozeno = !rozpis.zmena || (po && po.z && JSON.stringify((po.z.dph || []).map(x => x || 0)) === JSON.stringify(rozpis.sloupce));
       const rezimOk = po && po.z && rezimDph(po.z) === zvolenyRezim;
-      toast(!rezimOk && zvolenyRezim === 'N' ? '⚠️ Neplátce DPH se neuložil: na serveru je starší Zpracovani.gs' : ulozeno ? 'Uloženo' : '⚠️ Rozpis DPH se neuložil: na serveru je starší Zpracovani.gs');
+      const icoOk = !zmenaIco || (po && po.z && cislice(po.z.ico) === cislice(h('ico').value));
+      toast(!icoOk ? '⚠️ IČO se neuložilo: na serveru je starší Zpracovani.gs' : !rezimOk && !zmenaIco && zvolenyRezim === 'N' ? '⚠️ Neplátce DPH se neuložil: na serveru je starší Zpracovani.gs' : ulozeno ? 'Uloženo' : '⚠️ Rozpis DPH se neuložil: na serveru je starší Zpracovani.gs');
     }
   };
   return f;
